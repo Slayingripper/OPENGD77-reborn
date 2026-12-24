@@ -23,14 +23,10 @@ static void updateScreen(bool isFirstRun);
 static void handleEvent(uiEvent_t *ev);
 
 //#define CREDIT_TEXT_LENGTH 33
-#if defined(PLATFORM_RD5R)
-static const int NUM_LINES_PER_SCREEN = 4;
-#else
 static const int NUM_LINES_PER_SCREEN = 6;
-#endif
 
-static const int NUM_CREDITS = 7;
-static const char *creditTexts[] = {"Roger VK3KYY","Daniel F1RMB","Dzmitry EW1ADG","Colin G4EML","Alex DL4LEX","Kai DG4KLU","Jason VK7ZJA"};
+static const int NUM_CREDITS = 8;
+static const char *creditTexts[] = {"Roger VK3KYY","Daniel F1RMB","Dzmitry EW1ADG","Colin G4EML","Alex DL4LEX","Kai DG4KLU","Jason VK7ZJA","Vasilis Slayingripper"};
 
 static menuStatus_t menuCreditsExitCode = MENU_STATUS_SUCCESS;
 

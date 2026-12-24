@@ -24,49 +24,9 @@
 #include "functions/voicePrompts.h"
 #include "functions/ticks.h"
 
-#if defined(PLATFORM_GD77S)
-typedef enum
-{
-	GD77S_UIMODE_TG_OR_SQUELCH,
-	GD77S_UIMODE_SCAN,
-	GD77S_UIMODE_TS,
-	GD77S_UIMODE_CC,
-	GD77S_UIMODE_FILTER,
-	GD77S_UIMODE_DTMF_CONTACTS,
-	GD77S_UIMODE_ZONE,
-	GD77S_UIMODE_POWER,
-	GD77S_UIMODE_MAX
-} GD77S_UIMODES_t;
-
-typedef struct
-{
-	bool             firstRun;
-	GD77S_UIMODES_t  uiMode;
-	bool             channelOutOfBounds;
-	uint16_t         dtmfListSelected;
-	int32_t          dtmfListCount;
-} GD77SParameters_t;
-
-static GD77SParameters_t GD77SParameters =
-{
-		.firstRun = true,
-		.uiMode = GD77S_UIMODE_TG_OR_SQUELCH,
-		.channelOutOfBounds = false,
-		.dtmfListSelected = 0,
-		.dtmfListCount = 0
-};
-
-static void buildSpeechUiModeForGD77S(GD77S_UIMODES_t uiMode);
-
-static void checkAndUpdateSelectedChannelForGD77S(uint16_t chanNum, bool forceSpeech);
-static void handleEventForGD77S(uiEvent_t *ev);
-static uint16_t getCurrentChannelInCurrentZoneForGD77S(void);
-
-#else // ! PLATFORM_GD77S
 
 static void selectPrevNextZone(bool nextZone);
 static void handleUpKey(uiEvent_t *ev);
-#endif // PLATFORM_GD77S
 
 static void handleEvent(uiEvent_t *ev);
 static void loadChannelData(bool useChannelDataInMemory, bool loadVoicePromptAnnouncement);
@@ -98,9 +58,7 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 
 	if (isFirstRun)
 	{
-#if ! defined(PLATFORM_GD77S) // GD77S speech can be triggered in main(), so let it ends.
 		voicePromptsTerminate();
-#endif
 
 		settingsSet(nonVolatileSettings.initialMenuNumber, (uint8_t) UI_CHANNEL_MODE);// This menu.
 		uiDataGlobal.displayChannelSettings = false;
@@ -129,31 +87,6 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 			loadChannelData(false, false);
 		}
 
-#if defined(PLATFORM_GD77S)
-		trxSetPowerFromLevel(nonVolatileSettings.txPowerLevel);// ensure the power level is available for the Power announcement
-
-		//Reset to first UiMode if the radio is in Analog mode and the current UiMode only applies to DMR
-		if ((trxGetMode() == RADIO_MODE_ANALOG) &&
-			((GD77SParameters.uiMode == GD77S_UIMODE_TS ) ||
-			(GD77SParameters.uiMode == GD77S_UIMODE_CC ) ||
-			(GD77SParameters.uiMode == GD77S_UIMODE_FILTER )))
-		{
-			GD77SParameters.uiMode = GD77S_UIMODE_TG_OR_SQUELCH;
-		}
-
-		// Ensure the correct channel is loaded, on the very first run
-		if (GD77SParameters.firstRun)
-		{
-			if (voicePromptsIsPlaying() == false)
-			{
-				GD77SParameters.firstRun = false;
-				checkAndUpdateSelectedChannelForGD77S(rotarySwitchGetPosition(), true);
-			}
-
-
-			GD77SParameters.dtmfListCount = codeplugDTMFContactsGetCount();
-		}
-#endif
 		uiChannelModeUpdateScreen(0);
 
 		if (uiDataGlobal.Scan.active == false)
@@ -173,30 +106,9 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 	{
 		menuChannelExitStatus = MENU_STATUS_SUCCESS;
 
-#if defined(PLATFORM_GD77S)
-		uiChannelModeHeartBeatActivityForGD77S(ev);
-#endif
 
 		if (ev->events == NO_EVENT)
 		{
-#if defined(PLATFORM_GD77S)
-			// Just ensure rotary's selected channel is matching the already loaded one
-			// as rotary selector could be turned while the GD is OFF, or in hotspot mode.
-			if ((uiDataGlobal.Scan.active == false) && ((rotarySwitchGetPosition() != getCurrentChannelInCurrentZoneForGD77S()) || (GD77SParameters.firstRun == true)))
-			{
-				if (voicePromptsIsPlaying() == false)
-				{
-					checkAndUpdateSelectedChannelForGD77S(rotarySwitchGetPosition(), GD77SParameters.firstRun);
-
-					// Opening channel number announce has not took place yet, probably because it was telling
-					// parameter like new hotspot mode selection.
-					if (GD77SParameters.firstRun)
-					{
-						GD77SParameters.firstRun = false;
-					}
-				}
-			}
-#endif
 
 			// is there an incoming DMR signal
 			if (uiDataGlobal.displayQSOState != QSO_DISPLAY_IDLE)
@@ -219,11 +131,7 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 
 					if (uiDataGlobal.Scan.active && (uiDataGlobal.Scan.state == SCAN_PAUSED))
 					{
-#if defined(PLATFORM_RD5R)
-						ucClearRows(0, 1, false);
-#else
 						ucClearRows(0, 2, false);
-#endif
 						uiUtilityRenderHeader(false);
 					}
 					else
@@ -256,20 +164,11 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 			}
 		}
 
-#if defined(PLATFORM_GD77S)
-		dtmfSequenceTick(false);
-#endif
 
 	}
 	return menuChannelExitStatus;
 }
 
-#if 0 // rename: we have an union declared (fw_sound.c) with the same name.
-uint16_t byteSwap16(uint16_t in)
-{
-	return ((in & 0xff << 8) | (in >> 8));
-}
-#endif
 
 static bool canCurrentZoneBeScanned(int *availableChannels)
 {
@@ -506,7 +405,6 @@ static void loadChannelData(bool useChannelDataInMemory, bool loadVoicePromptAnn
 		}
 	}
 
-#if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 	int nextMenu = menuSystemGetPreviouslyPushedMenuNumber(); // used to determine if this screen has just been loaded after Tx ended (in loadChannelData()))
 	if ((!uiDataGlobal.VoicePrompts.inhibitInitial || loadVoicePromptAnnouncement) &&
 			((uiDataGlobal.Scan.active == false) ||
@@ -514,10 +412,6 @@ static void loadChannelData(bool useChannelDataInMemory, bool loadVoicePromptAnn
 	{
 			announceItem(PROMPT_SEQUENCE_CHANNEL_NAME_AND_CONTACT_OR_VFO_FREQ_AND_MODE, ((nextMenu == UI_TX_SCREEN) || (nextMenu == UI_PRIVATE_CALL) || uiDataGlobal.Scan.active) ? PROMPT_THRESHOLD_NEVER_PLAY_IMMEDIATELY : PROMPT_THRESHOLD_3);
 	}
-#else
-	// Force GD77S to always use the Master power level
-	currentChannelData->libreDMR_Power = 0x00;
-#endif
 
 }
 
@@ -687,10 +581,6 @@ void uiChannelModeUpdateScreen(int txTimeSecs)
 
 static void handleEvent(uiEvent_t *ev)
 {
-#if defined(PLATFORM_GD77S)
-	handleEventForGD77S(ev);
-	return;
-#else
 
 	if (uiDataGlobal.Scan.active && (ev->events & KEY_EVENT))
 	{
@@ -861,7 +751,6 @@ static void handleEvent(uiEvent_t *ev)
 			return;
 		}
 
-#if !defined(PLATFORM_RD5R)
 		if (BUTTONCHECK_SHORTUP(ev, BUTTON_ORANGE) && (BUTTONCHECK_DOWN(ev, BUTTON_SK1) == 0))
 		{
 			if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
@@ -882,7 +771,6 @@ static void handleEvent(uiEvent_t *ev)
 
 			return;
 		}
-#endif
 	}
 
 	if (ev->events & KEY_EVENT)
@@ -969,41 +857,10 @@ static void handleEvent(uiEvent_t *ev)
 			}
 			else
 			{
-#if defined(PLATFORM_GD77)
 				menuSystemSetCurrentMenu(UI_VFO_MODE);
-#endif
 				return;
 			}
 		}
-#if defined(PLATFORM_DM1801) || defined(PLATFORM_RD5R)
-		else if (KEYCHECK_SHORTUP(ev->keys, KEY_VFO_MR))
-		{
-			directChannelNumber = 0;
-			menuSystemSetCurrentMenu(UI_VFO_MODE);
-			return;
-		}
-#endif
-#if defined(PLATFORM_RD5R)
-		else if (KEYCHECK_LONGDOWN(ev->keys, KEY_VFO_MR) && (BUTTONCHECK_DOWN(ev, BUTTON_SK1) == 0))
-		{
-			if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
-			{
-				announceItem(PROMPT_SEQUENCE_BATTERY, AUDIO_PROMPT_MODE_VOICE_LEVEL_1);
-			}
-			else
-			{
-				menuSystemPushNewMenu(UI_CHANNEL_QUICK_MENU);
-
-				// Trick to beep (AudioAssist), since ORANGE button doesn't produce any beep event
-				ev->keys.event |= KEY_MOD_UP;
-				ev->keys.key = 127;
-				menuChannelExitStatus |= (MENU_STATUS_LIST_TYPE | MENU_STATUS_FORCE_FIRST);
-				// End Trick
-			}
-
-			return;
-		}
-#endif
 		else if (KEYCHECK_LONGDOWN(ev->keys, KEY_RIGHT))
 		{
 			// Long press allows the 5W+ power setting to be selected immediately
@@ -1342,10 +1199,8 @@ static void handleEvent(uiEvent_t *ev)
 			}
 		}
 	}
-#endif // ! PLATFORM_GD77S
 }
 
-#if ! defined(PLATFORM_GD77S)
 static void selectPrevNextZone(bool nextZone)
 {
 	int numZones = codeplugZonesGetCount();
@@ -1451,7 +1306,6 @@ static void handleUpKey(uiEvent_t *ev)
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 	uiChannelModeUpdateScreen(0);
 }
-#endif // ! PLATFORM_GD77S
 
 
 // Quick Menu functions
@@ -1945,13 +1799,11 @@ static void scanning(void)
 		{
 			uiDataGlobal.Scan.state = SCAN_PAUSED;
 
-#if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 			// Reload the channel as voice prompts aren't set while scanning
 			if (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_LEVEL_1)
 			{
 				loadChannelData(false, true);
 			}
-#endif
 
 			if (nonVolatileSettings.scanModePause == SCAN_MODE_STOP)
 			{
@@ -1969,13 +1821,11 @@ static void scanning(void)
 		{
 			if(trxCarrierDetected())
 			{
-#if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 				// Reload the channel as voice prompts aren't set while scanning
 				if (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_LEVEL_1)
 				{
 					loadChannelData(false, true);
 				}
-#endif
 				if (nonVolatileSettings.scanModePause == SCAN_MODE_STOP)
 				{
 					uiChannelModeStopScanning();
@@ -2037,13 +1887,11 @@ void uiChannelModeStopScanning(void)
 	uiDataGlobal.Scan.active = false;
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // Force screen refresh
 
-#if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 	// Reload the channel as voice prompts aren't set while scanning
 	if (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_LEVEL_1)
 	{
 		loadChannelData(false, true);
 	}
-#endif
 }
 
 bool uiChannelModeIsScanning(void)
@@ -2055,852 +1903,3 @@ void uiChannelModeColdStart(void)
 {
 	currentChannelData->rxFreq = 0;	// Force to re-read codeplug data (needed due to "All Channels" translation)
 }
-
-
-
-#if defined(PLATFORM_GD77S)
-bool uiChannelModeTransmitDTMFContactForGD77S(void)
-{
-	if (GD77SParameters.uiMode == GD77S_UIMODE_DTMF_CONTACTS)
-	{
-		if (GD77SParameters.dtmfListCount > 0)
-		{
-			// start dtmf sequence
-			if(dtmfSequenceIsKeying() == false)
-			{
-				struct_codeplugDTMFContact_t dtmfContact;
-
-				if (voicePromptsIsPlaying())
-				{
-					voicePromptsTerminate();
-				}
-
-				codeplugDTMFContactGetDataForNumber(GD77SParameters.dtmfListSelected + 1, &dtmfContact);
-				dtmfSequencePrepare(dtmfContact.code, true);
-			}
-			else
-			{
-				dtmfSequenceStop();
-				dtmfSequenceTick(false);
-				dtmfSequenceReset();
-			}
-		}
-		else
-		{
-			voicePromptsInit();
-			voicePromptsAppendLanguageString(&currentLanguage->empty_list);
-			voicePromptsPlay();
-		}
-
-		return true;
-	}
-
-	return false;
-}
-
-void toggleTimeslotForGD77S(void)
-{
-	if (trxGetMode() == RADIO_MODE_DIGITAL)
-	{
-		// Toggle timeslot
-		trxSetDMRTimeSlot(1 - trxGetDMRTimeSlot());
-		tsSetManualOverride(CHANNEL_CHANNEL, (trxGetDMRTimeSlot() + 1));
-
-		//	init_digital();
-		disableAudioAmp(AUDIO_AMP_MODE_RF);
-		clearActiveDMRID();
-		lastHeardClearLastID();
-		uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
-		uiChannelModeUpdateScreen(0);
-	}
-}
-
-void uiChannelModeHeartBeatActivityForGD77S(uiEvent_t *ev)
-{
-	static const uint32_t periods[] = { 5000, 100, 100, 100, 100, 100 };
-	static const uint32_t periodsScan[] = { 2000, 50, 2000, 50, 2000, 50 };
-	static uint8_t        beatRoll = 0;
-	static uint32_t       mTime = 0;
-
-	// <paranoid_mode>
-	//   We use real time GPIO readouts, as LED could be turned on/off by another task.
-	// </paranoid_mode>
-	if ((LEDs_PinRead(GPIO_LEDred, Pin_LEDred) || LEDs_PinRead(GPIO_LEDgreen, Pin_LEDgreen)) // Any led is ON
-			&& (trxTransmissionEnabled || (uiDataGlobal.DTMFContactList.isKeying) || (ev->buttons & BUTTON_PTT) || (getAudioAmpStatus() & (AUDIO_AMP_MODE_RF | AUDIO_AMP_MODE_BEEP | AUDIO_AMP_MODE_PROMPT)) || trxCarrierDetected() || ev->hasEvent)) // we're transmitting, or receiving, or user interaction.
-	{
-		// Turn off the red LED, if not transmitting
-		if (LEDs_PinRead(GPIO_LEDred, Pin_LEDred) // Red is ON
-				&& ((uiDataGlobal.DTMFContactList.isKeying == false) && ((trxTransmissionEnabled == false) || ((ev->buttons & BUTTON_PTT) == 0)))) // No TX
-		{
-			LEDs_PinWrite(GPIO_LEDred, Pin_LEDred, 0);
-		}
-
-		// Turn off the green LED, if not receiving, or no AF output
-		if (LEDs_PinRead(GPIO_LEDgreen, Pin_LEDgreen)) // Green is ON
-		{
-			if ((trxTransmissionEnabled || (uiDataGlobal.DTMFContactList.isKeying) || (ev->buttons & BUTTON_PTT))
-					|| ((trxGetMode() == RADIO_MODE_DIGITAL) && (slot_state != DMR_STATE_IDLE))
-					|| (((getAudioAmpStatus() & (AUDIO_AMP_MODE_RF | AUDIO_AMP_MODE_BEEP | AUDIO_AMP_MODE_PROMPT)) != 0) || trxCarrierDetected()))
-			{
-				if ((ev->buttons & BUTTON_PTT) && (trxTransmissionEnabled == false)) // RX Only or Out of Band
-				{
-					LEDs_PinWrite(GPIO_LEDgreen, Pin_LEDgreen, 0);
-				}
-			}
-			else
-			{
-				LEDs_PinWrite(GPIO_LEDgreen, Pin_LEDgreen, 0);
-			}
-		}
-
-		// Reset pattern sequence
-		beatRoll = 0;
-		// And update the timer for the next first starting (OFF for 5 seconds) blink sequence.
-		mTime = ev->time;
-		return;
-	}
-
-	// Nothing is happening, blink
-	if (((trxTransmissionEnabled == false) && (uiDataGlobal.DTMFContactList.isKeying == false) && ((ev->buttons & BUTTON_PTT) == 0))
-			&& ((ev->hasEvent == false) && ((getAudioAmpStatus() & (AUDIO_AMP_MODE_RF | AUDIO_AMP_MODE_BEEP | AUDIO_AMP_MODE_PROMPT)) == 0) && (trxCarrierDetected() == false)))
-	{
-		// Blink both LEDs to have Orange color
-		if ((ev->time - mTime) > (uiDataGlobal.Scan.active ? periodsScan[beatRoll] : periods[beatRoll]))
-		{
-			mTime = ev->time;
-			beatRoll = (beatRoll + 1) % (uiDataGlobal.Scan.active ? (sizeof(periodsScan) / sizeof(periodsScan[0])) : (sizeof(periods) / sizeof(periods[0])));
-			LEDs_PinWrite(GPIO_LEDred, Pin_LEDred, (beatRoll % 2));
-			LEDs_PinWrite(GPIO_LEDgreen, Pin_LEDgreen, (beatRoll % 2));
-		}
-	}
-	else
-	{
-		// Reset pattern sequence
-		beatRoll = 0;
-		// And update the timer for the next first starting (OFF for 5 seconds) blink sequence.
-		mTime = ev->time;
-	}
-}
-
-static uint16_t getCurrentChannelInCurrentZoneForGD77S(void)
-{
-	return (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone) ? nonVolatileSettings.currentChannelIndexInAllZone : nonVolatileSettings.currentChannelIndexInZone + 1);
-}
-
-static void checkAndUpdateSelectedChannelForGD77S(uint16_t chanNum, bool forceSpeech)
-{
-	bool updateDisplay = false;
-
-	if(CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
-	{
-		GD77SParameters.channelOutOfBounds = false;
-		if (codeplugAllChannelsIndexIsInUse(chanNum))
-		{
-			if (chanNum != nonVolatileSettings.currentChannelIndexInAllZone)
-			{
-				settingsSet(nonVolatileSettings.currentChannelIndexInAllZone, (int16_t) chanNum);
-				loadChannelData(false, false);
-				updateDisplay = true;
-			}
-		}
-		else
-		{
-			GD77SParameters.channelOutOfBounds = true;
-			if (voicePromptsIsPlaying() == false)
-			{
-				voicePromptsInit();
-				voicePromptsAppendPrompt(PROMPT_CHANNEL);
-				voicePromptsAppendLanguageString(&currentLanguage->error);
-				voicePromptsPlay();
-			}
-		}
-	}
-	else
-	{
-		if ((chanNum - 1) < currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone)
-		{
-			GD77SParameters.channelOutOfBounds = false;
-			if ((chanNum - 1) != nonVolatileSettings.currentChannelIndexInZone)
-			{
-				settingsSet(nonVolatileSettings.currentChannelIndexInZone, (int16_t) (chanNum - 1));
-				loadChannelData(false, false);
-				updateDisplay = true;
-			}
-		}
-		else
-		{
-			GD77SParameters.channelOutOfBounds = true;
-			if (voicePromptsIsPlaying() == false)
-			{
-				voicePromptsInit();
-				voicePromptsAppendPrompt(PROMPT_CHANNEL);
-				voicePromptsAppendLanguageString(&currentLanguage->error);
-				voicePromptsPlay();
-			}
-		}
-	}
-
-	// Prevent TXing while an invalid channel is selected
-	if (getCurrentChannelInCurrentZoneForGD77S() != chanNum)
-	{
-		PTTLocked = true;
-	}
-	else
-	{
-		if (PTTLocked)
-		{
-			PTTLocked = false;
-			forceSpeech = true;
-		}
-	}
-
-	if (updateDisplay || forceSpeech)
-	{
-		if (GD77SParameters.channelOutOfBounds == false)
-		{
-			char buf[17];
-
-			voicePromptsInit();
-			voicePromptsAppendPrompt(PROMPT_CHANNEL);
-			voicePromptsAppendInteger(chanNum);
-			voicePromptsAppendPrompt(PROMPT_SILENCE);
-			codeplugUtilConvertBufToString(currentChannelData->name, buf, 16);
-			voicePromptsAppendString(buf);
-			voicePromptsPlay();
-		}
-
-		if (!forceSpeech)
-		{
-			uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
-			uiChannelModeUpdateScreen(0);
-		}
-	}
-}
-
-static void buildSpeechChannelDetailsForGD77S()
-{
-	char buf[17];
-
-	codeplugUtilConvertBufToString(currentChannelData->name, buf, 16);
-	voicePromptsAppendString(buf);
-
-	voicePromptsAppendPrompt(PROMPT_SILENCE);
-	announceFrequency();
-	voicePromptsAppendPrompt(PROMPT_SILENCE);
-
-	if (trxGetMode() == RADIO_MODE_DIGITAL)
-	{
-		announceContactNameTgOrPc(voicePromptsIsPlaying());
-		voicePromptsAppendPrompt(PROMPT_SILENCE);
-		announceTS();
-		voicePromptsAppendPrompt(PROMPT_SILENCE);
-		announceCC();
-	}
-	else
-	{
-		if (currentChannelData->rxTone != CODEPLUG_CSS_NONE)
-		{
-			bool isCTCSS = codeplugChannelToneIsCTCSS(currentChannelData->rxTone);
-
-			buildCSSCodeVoicePrompts(currentChannelData->rxTone,
-					(isCTCSS ? CSS_CTCSS : ((currentChannelData->rxTone & CODEPLUG_DCS_INVERTED_MASK) ? CSS_DCS_INVERTED : CSS_DCS)), DIRECTION_RECEIVE, true);
-			voicePromptsAppendPrompt(PROMPT_SILENCE);
-		}
-
-		if (currentChannelData->txTone != CODEPLUG_CSS_NONE)
-		{
-			bool isCTCSS = codeplugChannelToneIsCTCSS(currentChannelData->txTone);
-
-			buildCSSCodeVoicePrompts(currentChannelData->txTone,
-					(isCTCSS ? CSS_CTCSS : ((currentChannelData->txTone & CODEPLUG_DCS_INVERTED_MASK) ? CSS_DCS_INVERTED : CSS_DCS)), DIRECTION_TRANSMIT, true);
-		}
-	}
-}
-
-static void buildSpeechUiModeForGD77S(GD77S_UIMODES_t uiMode)
-{
-	char buf[17];
-
-	if (voicePromptsIsPlaying())
-	{
-		voicePromptsTerminate();
-	}
-
-	switch (uiMode)
-	{
-		case GD77S_UIMODE_TG_OR_SQUELCH: // Channel
-			codeplugUtilConvertBufToString(currentChannelData->name, buf, 16);
-			voicePromptsAppendString(buf);
-
-			if (trxGetMode() == RADIO_MODE_DIGITAL)
-			{
-				announceTS();
-			}
-			else
-			{
-				announceSquelchLevel(voicePromptsIsPlaying());
-			}
-			break;
-
-		case GD77S_UIMODE_SCAN: // Scan
-			voicePromptsAppendLanguageString(&currentLanguage->scan);
-			voicePromptsAppendLanguageString(uiDataGlobal.Scan.active ? &currentLanguage->on : &currentLanguage->off);
-			break;
-
-		case GD77S_UIMODE_TS: // Timeslot
-			if (trxGetMode() == RADIO_MODE_DIGITAL)
-			{
-				announceTS();
-			}
-			break;
-
-		case GD77S_UIMODE_CC: // Color code
-			if (trxGetMode() == RADIO_MODE_DIGITAL)
-			{
-				announceCC();
-			}
-			break;
-
-		case GD77S_UIMODE_FILTER: // DMR/Analog filter
-			voicePromptsAppendLanguageString(&currentLanguage->filter);
-			if (trxGetMode() == RADIO_MODE_DIGITAL)
-			{
-				if (nonVolatileSettings.dmrDestinationFilter == DMR_DESTINATION_FILTER_NONE)
-				{
-					voicePromptsAppendLanguageString(&currentLanguage->none);
-				}
-				else
-				{
-					voicePromptsAppendString((char *)DMR_DESTINATION_FILTER_LEVELS[nonVolatileSettings.dmrDestinationFilter - 1]);
-				}
-
-			}
-			else
-			{
-				if (nonVolatileSettings.analogFilterLevel == ANALOG_FILTER_NONE)
-				{
-					voicePromptsAppendLanguageString(&currentLanguage->none);
-				}
-				else
-				{
-					voicePromptsAppendString((char *)ANALOG_FILTER_LEVELS[nonVolatileSettings.analogFilterLevel - 1]);
-				}
-			}
-			break;
-
-		case GD77S_UIMODE_DTMF_CONTACTS:
-			if (GD77SParameters.dtmfListCount > 0)
-			{
-				struct_codeplugDTMFContact_t dtmfContact;
-
-				codeplugDTMFContactGetDataForNumber(GD77SParameters.dtmfListSelected + 1, &dtmfContact);
-				codeplugUtilConvertBufToString(dtmfContact.name, buf, 16);
-				voicePromptsAppendString(buf);
-			}
-			else
-			{
-				voicePromptsAppendLanguageString(&currentLanguage->empty_list);
-			}
-			break;
-
-		case GD77S_UIMODE_ZONE: // Zone
-			announceZoneName(voicePromptsIsPlaying());
-			break;
-
-		case GD77S_UIMODE_POWER: // Power
-			announcePowerLevel(voicePromptsIsPlaying());
-			break;
-
-		case GD77S_UIMODE_MAX:
-			break;
-	}
-}
-
-static void handleEventForGD77S(uiEvent_t *ev)
-{
-	if (ev->events & ROTARY_EVENT)
-	{
-		if (dtmfSequenceIsKeying())
-		{
-			dtmfSequenceStop();
-		}
-
-		if (!trxTransmissionEnabled && (ev->rotary > 0))
-		{
-			if (uiDataGlobal.Scan.active)
-			{
-				uiChannelModeStopScanning();
-				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
-				uiChannelModeUpdateScreen(0);
-			}
-
-			settingsSet(nonVolatileSettings.overrideTG, 0);
-			checkAndUpdateSelectedChannelForGD77S(ev->rotary, false);
-			clearActiveDMRID();
-			lastHeardClearLastID();
-		}
-	}
-
-	if (handleMonitorMode(ev))
-	{
-		return;
-	}
-
-	if (ev->events & BUTTON_EVENT)
-	{
-		if (dtmfSequenceIsKeying() && (ev->buttons & (BUTTON_SK1 | BUTTON_SK2 | BUTTON_ORANGE)))
-		{
-			dtmfSequenceStop();
-		}
-
-		if (BUTTONCHECK_SHORTUP(ev, BUTTON_ORANGE) && uiDataGlobal.Scan.active)
-		{
-			uiChannelModeStopScanning();
-			uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
-			uiChannelModeUpdateScreen(0);
-
-			if (voicePromptsIsPlaying())
-			{
-				voicePromptsTerminate();
-			}
-
-			voicePromptsInit();
-			buildSpeechUiModeForGD77S(GD77S_UIMODE_SCAN);
-			voicePromptsPlay();
-			return;
-		}
-
-		if (BUTTONCHECK_LONGDOWN(ev, BUTTON_ORANGE) && (uiDataGlobal.DTMFContactList.isKeying == false))
-		{
-			announceItem(PROMPT_SEQUENCE_BATTERY, PROMPT_THRESHOLD_3);
-			return;
-		}
-		else if (BUTTONCHECK_SHORTUP(ev, BUTTON_ORANGE) && (uiDataGlobal.DTMFContactList.isKeying == false))
-		{
-			voicePrompt_t vp = NUM_VOICE_PROMPTS;
-			char * const *vpString = NULL;
-
-			GD77SParameters.uiMode = (GD77S_UIMODES_t) (GD77SParameters.uiMode + 1) % GD77S_UIMODE_MAX;
-
-			//skip over Digital controls if the radio is in Analog mode
-			if (trxGetMode() == RADIO_MODE_ANALOG)
-			{
-				// Analog
-				if ((GD77SParameters.uiMode == GD77S_UIMODE_TS) ||
-					(GD77SParameters.uiMode == GD77S_UIMODE_CC))
-				{
-					GD77SParameters.uiMode = GD77S_UIMODE_FILTER;
-				}
-			}
-			else
-			{
-				// digital
-				if (GD77SParameters.uiMode == GD77S_UIMODE_DTMF_CONTACTS)
-				{
-					GD77SParameters.uiMode = GD77S_UIMODE_ZONE;
-				}
-			}
-
-			switch (GD77SParameters.uiMode)
-			{
-				case GD77S_UIMODE_TG_OR_SQUELCH: // Channel Mode
-					if (trxGetMode() == RADIO_MODE_DIGITAL)
-					{
-						vp = PROMPT_CHANNEL_MODE;
-					}
-					else
-					{
-						vpString = (char * const *)&currentLanguage->squelch;
-					}
-					break;
-
-				case GD77S_UIMODE_SCAN:
-					vp = PROMPT_SCAN_MODE;
-					break;
-
-				case GD77S_UIMODE_TS: // Timeslot Mode
-					vp = PROMPT_TIMESLOT_MODE;
-					break;
-
-				case GD77S_UIMODE_CC: // ColorCode Mode
-					vp = PROMPT_COLORCODE_MODE;
-					break;
-
-				case GD77S_UIMODE_FILTER: // DMR/Analog Filter
-					vp = PROMPT_FILTER_MODE;
-					break;
-
-				case GD77S_UIMODE_DTMF_CONTACTS:
-					vpString = (char * const *)&currentLanguage->dtmf_contact_list;
-					break;
-
-				case GD77S_UIMODE_ZONE: // Zone Mode
-					vp = PROMPT_ZONE_MODE;
-					break;
-
-				case GD77S_UIMODE_POWER: // Power Mode
-					vp = PROMPT_POWER_MODE;
-					break;
-
-				case GD77S_UIMODE_MAX:
-					break;
-			}
-
-			if ((vp != NUM_VOICE_PROMPTS) || (vpString != NULL))
-			{
-				voicePromptsInit();
-				if (vpString)
-				{
-					voicePromptsAppendLanguageString((const char * const *)vpString);
-					voicePromptsAppendPrompt(PROMPT_MODE);
-				}
-				else
-				{
-					voicePromptsAppendPrompt(vp);
-				}
-				voicePromptsAppendPrompt(PROMPT_SILENCE);
-				buildSpeechUiModeForGD77S(GD77SParameters.uiMode);
-				voicePromptsPlay();
-			}
-		}
-		else if (BUTTONCHECK_LONGDOWN(ev, BUTTON_SK1) && (monitorModeData.isEnabled == false) && (uiDataGlobal.DTMFContactList.isKeying == false))
-		{
-			if (GD77SParameters.channelOutOfBounds == false)
-			{
-				voicePromptsInit();
-				buildSpeechChannelDetailsForGD77S();
-				voicePromptsPlay();
-			}
-		}
-		else if (BUTTONCHECK_SHORTUP(ev, BUTTON_SK1) && (uiDataGlobal.DTMFContactList.isKeying == false))
-		{
-			switch (GD77SParameters.uiMode)
-			{
-				case GD77S_UIMODE_TG_OR_SQUELCH:
-					if (trxGetMode() == RADIO_MODE_DIGITAL)
-					{
-						// Next in TGList
-						if (nonVolatileSettings.overrideTG == 0)
-						{
-							settingsIncrement(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 1);
-							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1))
-							{
-								settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 0);
-							}
-						}
-						settingsSet(nonVolatileSettings.overrideTG, 0);// setting the override TG to 0 indicates the TG is not overridden
-						menuPrivateCallClear();
-						updateTrxID();
-						uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
-						uiChannelModeUpdateScreen(0);
-						announceItem(PROMPT_SEQUENCE_CONTACT_TG_OR_PC, PROMPT_THRESHOLD_3);
-					}
-					else
-					{
-						if(currentChannelData->sql == 0)			//If we were using default squelch level
-						{
-							currentChannelData->sql = nonVolatileSettings.squelchDefaults[trxCurrentBand[TRX_RX_FREQ_BAND]];			//start the adjustment from that point.
-						}
-
-						if (currentChannelData->sql < CODEPLUG_MAX_VARIABLE_SQUELCH)
-						{
-							currentChannelData->sql++;
-						}
-
-						announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
-					}
-					break;
-
-				case GD77S_UIMODE_SCAN:
-					if (uiDataGlobal.Scan.active)
-					{
-						uiChannelModeStopScanning();
-						uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
-						uiChannelModeUpdateScreen(0);
-					}
-					else
-					{
-						scanStart(false);
-					}
-
-					voicePromptsInit();
-					voicePromptsAppendLanguageString(&currentLanguage->scan);
-					voicePromptsAppendLanguageString(uiDataGlobal.Scan.active ? &currentLanguage->on : &currentLanguage->off);
-					voicePromptsPlay();
-					break;
-
-				case GD77S_UIMODE_TS:
-					if (trxGetMode() == RADIO_MODE_DIGITAL)
-					{
-						toggleTimeslotForGD77S();
-						announceItem(PROMPT_SEQUENCE_TS, PROMPT_THRESHOLD_3);
-					}
-					break;
-
-				case GD77S_UIMODE_CC:
-					if (trxGetMode() == RADIO_MODE_DIGITAL)
-					{
-						if (currentChannelData->rxColor < 15)
-						{
-							currentChannelData->rxColor++;
-							trxSetDMRColourCode(currentChannelData->rxColor);
-						}
-
-						voicePromptsInit();
-						announceCC();
-						voicePromptsPlay();
-					}
-					break;
-
-				case GD77S_UIMODE_FILTER:
-					if (trxGetMode() == RADIO_MODE_DIGITAL)
-					{
-						if (nonVolatileSettings.dmrDestinationFilter < NUM_DMR_DESTINATION_FILTER_LEVELS - 1)
-						{
-							settingsIncrement(nonVolatileSettings.dmrDestinationFilter, 1);
-							init_digital_DMR_RX();
-							disableAudioAmp(AUDIO_AMP_MODE_RF);
-						}
-					}
-					else
-					{
-						if (nonVolatileSettings.analogFilterLevel < NUM_ANALOG_FILTER_LEVELS - 1)
-						{
-							settingsIncrement(nonVolatileSettings.analogFilterLevel, 1);
-							trxSetAnalogFilterLevel(nonVolatileSettings.analogFilterLevel);
-						}
-					}
-
-					voicePromptsInit();
-					buildSpeechUiModeForGD77S(GD77SParameters.uiMode);
-					voicePromptsPlay();
-					break;
-
-				case GD77S_UIMODE_DTMF_CONTACTS:
-					// select next DTMF contact and spell it
-					if (GD77SParameters.dtmfListCount > 0)
-					{
-						GD77SParameters.dtmfListSelected = (GD77SParameters.dtmfListSelected + 1) % GD77SParameters.dtmfListCount;
-					}
-					voicePromptsInit();
-					buildSpeechUiModeForGD77S(GD77SParameters.uiMode);
-					voicePromptsPlay();
-
-					break;
-
-				case GD77S_UIMODE_ZONE: // Zones
-					// No "All Channels" on GD77S
-					nonVolatileSettings.currentZone = (nonVolatileSettings.currentZone + 1) % (codeplugZonesGetCount() - 1);
-
-					settingsSet(nonVolatileSettings.overrideTG, 0); // remove any TG override
-					tsSetManualOverride(CHANNEL_CHANNEL, TS_NO_OVERRIDE);
-					settingsSet(nonVolatileSettings.currentChannelIndexInZone, (int16_t) -2); // Will be updated when reloading the UiChannelMode screen
-					currentChannelData->rxFreq = 0x00; // Flag to the Channel screen that the channel data is now invalid and needs to be reloaded
-
-					menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, true);
-					GD77SParameters.uiMode = GD77S_UIMODE_ZONE;
-
-					announceItem(PROMPT_SEQUENCE_ZONE, PROMPT_THRESHOLD_3);
-					break;
-
-				case GD77S_UIMODE_POWER: // Power
-					increasePowerLevel(true);// true = Allow 5W++
-					break;
-
-				case GD77S_UIMODE_MAX:
-					break;
-			}
-		}
-		else if (BUTTONCHECK_LONGDOWN(ev, BUTTON_SK2) && (monitorModeData.isEnabled == false) && (uiDataGlobal.DTMFContactList.isKeying == false))
-		{
-			uint32_t tg = (LinkHead->talkGroupOrPcId & 0xFFFFFF);
-
-			// If Blue button is long pressed during reception it sets the Tx TG to the incoming TG
-			if (uiDataGlobal.isDisplayingQSOData && BUTTONCHECK_DOWN(ev, BUTTON_SK2) && (trxGetMode() == RADIO_MODE_DIGITAL) &&
-					((trxTalkGroupOrPcId != tg) ||
-							((dmrMonitorCapturedTS != -1) && (dmrMonitorCapturedTS != trxGetDMRTimeSlot())) ||
-							(trxGetDMRColourCode() != currentChannelData->rxColor)))
-			{
-				voicePromptsInit();
-				voicePromptsAppendLanguageString(&currentLanguage->select_tx);
-				voicePromptsPlay();
-
-				lastHeardClearLastID();
-
-				// Set TS to overriden TS
-				if ((dmrMonitorCapturedTS != -1) && (dmrMonitorCapturedTS != trxGetDMRTimeSlot()))
-				{
-					trxSetDMRTimeSlot(dmrMonitorCapturedTS);
-					tsSetManualOverride(CHANNEL_CHANNEL, (dmrMonitorCapturedTS + 1));
-				}
-				if (trxTalkGroupOrPcId != tg)
-				{
-					if ((tg >> 24) & PC_CALL_FLAG)
-					{
-						acceptPrivateCall(tg & 0xffffff, -1);
-					}
-					else
-					{
-						trxTalkGroupOrPcId = tg;
-						settingsSet(nonVolatileSettings.overrideTG, trxTalkGroupOrPcId);
-					}
-				}
-
-				currentChannelData->rxColor = trxGetDMRColourCode();// Set the CC to the current CC, which may have been determined by the CC finding algorithm in C6000.c
-
-				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
-				uiChannelModeUpdateScreen(0);
-				return;
-			}
-		}
-		else if (BUTTONCHECK_SHORTUP(ev, BUTTON_SK2) && (uiDataGlobal.DTMFContactList.isKeying == false))
-		{
-			switch (GD77SParameters.uiMode)
-			{
-				case GD77S_UIMODE_TG_OR_SQUELCH: // Previous in TGList
-					if (trxGetMode() == RADIO_MODE_DIGITAL)
-					{
-						// To Do change TG in on same channel freq
-						if (nonVolatileSettings.overrideTG == 0)
-						{
-							settingsDecrement(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 1);
-							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] < 0)
-							{
-								settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], (int16_t) (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1));
-							}
-						}
-						settingsSet(nonVolatileSettings.overrideTG, 0);// setting the override TG to 0 indicates the TG is not overridden
-						menuPrivateCallClear();
-						updateTrxID();
-						uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
-						uiChannelModeUpdateScreen(0);
-						announceItem(PROMPT_SEQUENCE_CONTACT_TG_OR_PC, PROMPT_THRESHOLD_3);
-					}
-					else
-					{
-						if(currentChannelData->sql == 0)			//If we were using default squelch level
-						{
-							currentChannelData->sql = nonVolatileSettings.squelchDefaults[trxCurrentBand[TRX_RX_FREQ_BAND]];			//start the adjustment from that point.
-						}
-
-						if (currentChannelData->sql > CODEPLUG_MIN_VARIABLE_SQUELCH)
-						{
-							currentChannelData->sql--;
-						}
-
-						announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
-					}
-					break;
-
-				case GD77S_UIMODE_SCAN:
-					if (uiDataGlobal.Scan.active)
-					{
-						// if we are scanning and down key is pressed then enter current channel into nuisance delete array.
-						if(uiDataGlobal.Scan.state == SCAN_PAUSED)
-						{
-							// There is two channels available in the Zone, just stop scanning
-							if (uiDataGlobal.Scan.nuisanceDeleteIndex == (uiDataGlobal.Scan.availableChannelsCount - 2))
-							{
-								uiDataGlobal.Scan.lastIteration = true;
-							}
-
-							uiDataGlobal.Scan.nuisanceDelete[uiDataGlobal.Scan.nuisanceDeleteIndex] = uiDataGlobal.currentSelectedChannelNumber;
-							uiDataGlobal.Scan.nuisanceDeleteIndex = (uiDataGlobal.Scan.nuisanceDeleteIndex + 1) % MAX_ZONE_SCAN_NUISANCE_CHANNELS;
-							uiDataGlobal.Scan.timer = SCAN_SKIP_CHANNEL_INTERVAL;	//force scan to continue;
-							uiDataGlobal.Scan.state = SCAN_SCANNING;
-							return;
-						}
-
-						// Left key reverses the scan direction
-						if (uiDataGlobal.Scan.state == SCAN_SCANNING)
-						{
-							uiDataGlobal.Scan.direction *= -1;
-							return;
-						}
-					}
-					break;
-
-				case GD77S_UIMODE_TS:
-					if (trxGetMode() == RADIO_MODE_DIGITAL)
-					{
-						toggleTimeslotForGD77S();
-						announceItem(PROMPT_SEQUENCE_TS, PROMPT_THRESHOLD_3);
-					}
-					break;
-
-				case GD77S_UIMODE_CC:
-					if (trxGetMode() == RADIO_MODE_DIGITAL)
-					{
-						if (currentChannelData->rxColor > 0)
-						{
-							currentChannelData->rxColor--;
-							trxSetDMRColourCode(currentChannelData->rxColor);
-						}
-
-						voicePromptsInit();
-						announceCC();
-						voicePromptsPlay();
-					}
-					break;
-
-				case GD77S_UIMODE_FILTER:
-					if (trxGetMode() == RADIO_MODE_DIGITAL)
-					{
-						if (nonVolatileSettings.dmrDestinationFilter > DMR_DESTINATION_FILTER_NONE)
-						{
-							settingsDecrement(nonVolatileSettings.dmrDestinationFilter, 1);
-							init_digital_DMR_RX();
-							disableAudioAmp(AUDIO_AMP_MODE_RF);
-						}
-					}
-					else
-					{
-						if (nonVolatileSettings.analogFilterLevel > ANALOG_FILTER_NONE)
-						{
-							settingsDecrement(nonVolatileSettings.analogFilterLevel, 1);
-							trxSetAnalogFilterLevel(nonVolatileSettings.analogFilterLevel);
-						}
-					}
-
-					voicePromptsInit();
-					buildSpeechUiModeForGD77S(GD77SParameters.uiMode);
-					voicePromptsPlay();
-					break;
-
-				case GD77S_UIMODE_DTMF_CONTACTS:
-					// select previous DTMF contact and spell it
-					if (GD77SParameters.dtmfListCount > 0)
-					{
-						GD77SParameters.dtmfListSelected = (GD77SParameters.dtmfListSelected + GD77SParameters.dtmfListCount - 1) % GD77SParameters.dtmfListCount;
-					}
-					voicePromptsInit();
-					buildSpeechUiModeForGD77S(GD77SParameters.uiMode);
-					voicePromptsPlay();
-					break;
-
-				case GD77S_UIMODE_ZONE: // Zones
-					// No "All Channels" on GD77S
-					nonVolatileSettings.currentZone = (nonVolatileSettings.currentZone + (codeplugZonesGetCount() - 1) - 1) % (codeplugZonesGetCount() - 1);
-
-					settingsSet(nonVolatileSettings.overrideTG, 0); // remove any TG override
-					tsSetManualOverride(CHANNEL_CHANNEL, TS_NO_OVERRIDE);
-					settingsSet(nonVolatileSettings.currentChannelIndexInZone, (int16_t) -2); // Will be updated when reloading the UiChannelMode screen
-					currentChannelData->rxFreq = 0x00; // Flag to the Channel screeen that the channel data is now invalid and needs to be reloaded
-
-					menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, true);
-					GD77SParameters.uiMode = GD77S_UIMODE_ZONE;
-
-					announceItem(PROMPT_SEQUENCE_ZONE, PROMPT_THRESHOLD_3);
-					break;
-
-				case GD77S_UIMODE_POWER: // Power
-					decreasePowerLevel();
-					break;
-
-				case GD77S_UIMODE_MAX:
-					break;
-			}
-		}
-	}
-}
-#endif // PLATFORM_GD77S

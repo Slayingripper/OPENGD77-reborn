@@ -69,13 +69,7 @@ void adcInit(void)
 }
 void approxRollingAverage (unsigned int newSample)
 {
-#if defined(PLATFORM_DM1801)
-	const int AVERAGING_LENGTH = 1000;
-#elif defined(PLATFORM_RD5R)
 	const int AVERAGING_LENGTH = 250;
-#else
-	const int AVERAGING_LENGTH = 250;
-#endif
 	newSample *= TEMPERATURE_DECIMAL_RESOLUTION;
 	if (averageLength == 0)
 	{
@@ -131,13 +125,7 @@ int getVOX(void)
 
 int getTemperature(void)
 {
-#if defined(PLATFORM_DM1801)
-	const int OFFSET = 9420;// Value needs to be validated as average for this radio
-#elif defined(PLATFORM_RD5R)
-	const int OFFSET = 9130;// Value needs to be validated as average for this radio
-#else
 	const int OFFSET = 9250;// Value needs to be validated as average for this radio
-#endif
 
 	return  (OFFSET + (nonVolatileSettings.temperatureCalibration * 10) - (adcTemperature  / (TEMPERATURE_DECIMAL_RESOLUTION / 10))) / 2;
 }

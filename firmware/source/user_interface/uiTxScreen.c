@@ -110,9 +110,6 @@ menuStatus_t menuTxScreen(uiEvent_t *ev, bool isFirstRun)
 	else
 	{
 
-#if defined(PLATFORM_GD77S)
-		uiChannelModeHeartBeatActivityForGD77S(ev);
-#endif
 
 		// Keep displaying the "RX Only" or "Out Of Band" error message
 		if (xmitErrorTimer > 0)

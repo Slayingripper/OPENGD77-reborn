@@ -26,18 +26,14 @@ static void updateScreen(void);
 static void handleEvent(uiEvent_t *ev);
 static void exitSplashScreen(void);
 
-#if ! defined(PLATFORM_GD77S)
 static bool validatePinCodeCallback(void);
 static void pincodeAudioAlert(void);
-#endif
 
 const uint32_t SILENT_PROMPT_HOLD_DURATION_MILLISECONDS = 2000;
 static uint32_t initialEventTime;
 
-#if ! defined(PLATFORM_GD77S)
 static bool pinHandled = false;
 static int32_t pinCode;
-#endif
 
 menuStatus_t uiSplashScreen(uiEvent_t *ev, bool isFirstRun)
 {
@@ -45,7 +41,6 @@ menuStatus_t uiSplashScreen(uiEvent_t *ev, bool isFirstRun)
 
 	if (isFirstRun)
 	{
-#if ! defined(PLATFORM_GD77S)
 		if (pinHandled)
 		{
 			pinHandled = false;
@@ -67,14 +62,9 @@ menuStatus_t uiSplashScreen(uiEvent_t *ev, bool isFirstRun)
 				return MENU_STATUS_SUCCESS;
 			}
 		}
-#endif
 
 		initialEventTime = ev->time;
 
-#if defined(PLATFORM_GD77S)
-		// Don't play boot melody when the 77S is already speaking, otherwise if will mute the speech halfway
-		if (voicePromptsIsPlaying() == false)
-#endif
 		{
 			if (codeplugGetOpenGD77CustomData(CODEPLUG_CUSTOM_DATA_TYPE_BEEP, melodyBuf))
 			{
@@ -127,13 +117,7 @@ static void updateScreen(void)
 	{
 		ucClearBuf();
 
-#if defined(PLATFORM_RD5R)
-		ucPrintCentered(0, "OpenRD5R", FONT_SIZE_3);
-#elif defined(PLATFORM_GD77)
 		ucPrintCentered(8, "OpenGD77", FONT_SIZE_3);
-#elif defined(PLATFORM_DM1801)
-		ucPrintCentered(8, "OpenDM1801", FONT_SIZE_3);
-#endif
 		ucPrintCentered((DISPLAY_SIZE_Y / 4) * 2, line1, FONT_SIZE_3);
 		ucPrintCentered((DISPLAY_SIZE_Y / 4) * 3, line2, FONT_SIZE_3);
 	}
@@ -170,7 +154,6 @@ static void exitSplashScreen(void)
 	menuSystemSetCurrentMenu(nonVolatileSettings.initialMenuNumber);
 }
 
-#if ! defined(PLATFORM_GD77S)
 static bool validatePinCodeCallback(void)
 {
 	if (uiDataGlobal.MessageBox.keyPressed == KEY_GREEN)
@@ -202,5 +185,3 @@ static void pincodeAudioAlert(void)
 		soundSetMelody(MELODY_ACK_BEEP);
 	}
 }
-
-#endif

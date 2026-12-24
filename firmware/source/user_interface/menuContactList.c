@@ -255,9 +255,7 @@ static void handleEvent(uiEvent_t *ev)
 
 	// DTMF sequence is playing, stop it.
 	if (uiDataGlobal.DTMFContactList.isKeying && ((ev->keys.key != 0) || BUTTONCHECK_DOWN(ev, BUTTON_PTT)
-#if ! defined(PLATFORM_RD5R)
 													|| BUTTONCHECK_DOWN(ev, BUTTON_ORANGE)
-#endif
 	))
 	{
 		uiDataGlobal.DTMFContactList.poLen = 0U;
@@ -473,9 +471,7 @@ static void handleSubMenuEvent(uiEvent_t *ev)
 
 	// DTMF sequence is playing, stop it.
 	if (uiDataGlobal.DTMFContactList.isKeying && ((ev->keys.key != 0) || BUTTONCHECK_DOWN(ev, BUTTON_PTT)
-#if ! defined(PLATFORM_RD5R)
 													|| BUTTONCHECK_DOWN(ev, BUTTON_ORANGE)
-#endif
 	))
 	{
 		uiDataGlobal.DTMFContactList.poLen = 0U;

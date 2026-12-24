@@ -1,0 +1,4 @@
+# Core CPU emulation / Cortex-M4F interpreter
+unicorn>=2.0.0
+# Optional: PNG screenshots of the UC1701 screen (ASCII screenshots work without it)
+pillow>=9.0.0

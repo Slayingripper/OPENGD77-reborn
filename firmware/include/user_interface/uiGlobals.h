@@ -27,32 +27,6 @@
 #define MAX_ZONE_SCAN_NUISANCE_CHANNELS       16
 #define NUM_LASTHEARD_STORED                  32
 
-#if defined(PLATFORM_RD5R)
-#define MENU_ENTRY_HEIGHT                     10
-#define SQUELCH_BAR_H                          4
-#define V_OFFSET                               2
-#define OVERRIDE_FRAME_HEIGHT                 11
-#define VFO_LETTER_Y_OFFSET                    0
-#define LH_ENTRY_V_OFFSET                      1
-#define DISPLAY_Y_POS_HEADER                   0
-#define DISPLAY_Y_POS_MENU_START             (16 + MENU_ENTRY_HEIGHT)
-#define DISPLAY_Y_POS_MENU_ENTRY_HIGHLIGHT   (DISPLAY_Y_POS_MENU_START - 1)
-#define DISPLAY_Y_POS_BAR                      8
-#define DISPLAY_Y_POS_CONTACT                 12
-#define DISPLAY_Y_POS_CONTACT_TX              28
-#define DISPLAY_Y_POS_CONTACT_TX_FRAME        26
-#define DISPLAY_Y_POS_CHANNEL_FIRST_LINE      24
-#define DISPLAY_Y_POS_CHANNEL_SECOND_LINE     38
-#define DISPLAY_Y_POS_SQUELCH_BAR             14
-#define DISPLAY_Y_POS_CSS_INFO                13
-#define DISPLAY_Y_POS_SQL_INFO                22
-#define DISPLAY_Y_POS_TX_TIMER                12
-#define DISPLAY_Y_POS_RX_FREQ                 31
-#define DISPLAY_Y_POS_TX_FREQ                 40
-#define DISPLAY_Y_POS_ZONE                    40
-#define DISPLAY_Y_POS_RSSI_VALUE              16
-#define DISPLAY_Y_POS_RSSI_BAR                27
-#else
 #define MENU_ENTRY_HEIGHT                     16
 #define SQUELCH_BAR_H                          9
 #define V_OFFSET                               0
@@ -77,7 +51,6 @@
 #define DISPLAY_Y_POS_ZONE                    50
 #define DISPLAY_Y_POS_RSSI_VALUE              18
 #define DISPLAY_Y_POS_RSSI_BAR                40
-#endif
 
 #define FREQUENCY_X_POS  /* '>Ta'*/ ((3 * 8) + 4)
 #define MAX_POWER_SETTING_NUM                  9
@@ -186,7 +159,6 @@ typedef struct LinkItem
     char        		contact[21];
     char        		talkgroup[17];
     char 				talkerAlias[32];// 4 blocks of data. 6 bytes + 7 bytes + 7 bytes + 7 bytes . plus 1 for termination some more for safety.
-    char 				locator[7];
     uint32_t			time;// current system time when this station was heard
     int					receivedTS;
     struct LinkItem 	*next;

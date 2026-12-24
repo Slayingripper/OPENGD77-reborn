@@ -26,6 +26,9 @@
 #include "functions/voicePrompts.h"
 #include "interfaces/clockManager.h"
 #include "functions/rxPowerSaving.h"
+#include "functions/dmrSms.h"
+#include "functions/aprs.h"
+#include "functions/aprsRx.h"
 #include "interfaces/wdog.h"
 
 #if defined(USING_EXTERNAL_DEBUGGER)
@@ -66,10 +69,8 @@ void mainTaskInit(void)
 
 static void die(bool usbMonitoring)
 {
-#if !defined(PLATFORM_RD5R)
 	GPIO_PinWrite(GPIO_Keep_Power_On, Pin_Keep_Power_On, 0);// This is normally already done before this function is called.
 	// But do it again, just in case, as its important that the radio will turn off when the power control is turned to off
-#endif
 
 	trxPowerUpDownRxAndC6000(false, true);
 
@@ -91,6 +92,9 @@ static void die(bool usbMonitoring)
 void powerOffFinalStage(void)
 {
 	uint32_t m;
+
+	aprsAbort();
+	aprsRxCaptureStop();
 
 	// If TXing, get back to RX (this function can be called on low battery event).
 	if (trxTransmissionEnabled)
@@ -120,8 +124,7 @@ void powerOffFinalStage(void)
 	m = fw_millis();
 	settingsSaveSettings(true);
 
-	// Give it a bit of time before pulling the plug as DM-1801 EEPROM looks slower
-	// than GD-77 to write, then quickly power cycling triggers settings reset.
+	// Give the EEPROM a little time to finish the write before pulling the plug.
 	while (1U)
 	{
 		if ((fw_millis() - m) > 50)
@@ -133,10 +136,8 @@ void powerOffFinalStage(void)
 	nonVolatileSettings.displayBacklightPercentageOff = 0;
 	displayEnableBacklight(false);
 
-#if !defined(PLATFORM_RD5R)
 	// This turns the power off to the CPU.
 	GPIO_PinWrite(GPIO_Keep_Power_On, Pin_Keep_Power_On, 0);
-#endif
 
 	die(false);
 }
@@ -203,7 +204,6 @@ static void keyBeepHandler(uiEvent_t *ev, bool PTTToggledDown)
 	}
 }
 
-#if !defined(PLATFORM_GD77S)
 static bool validateUpdateCallback(void)
 {
 	if (uiDataGlobal.MessageBox.keyPressed == KEY_GREEN)
@@ -229,7 +229,6 @@ static void settingsUpdateAudioAlert(void)
 		soundSetMelody(MELODY_ACK_BEEP);
 	}
 }
-#endif
 
 void mainTask(void *data)
 {
@@ -298,6 +297,9 @@ void mainTask(void *data)
 	HRC6000_init();
 	AT1846Postinit();
 
+	// Init DMR SMS receiver state before enabling the HR-C6000 interrupts
+	dmrSmsInit();
+
 	// Init HR-C6000 interrupts
 	init_HR_C6000_interrupts();
 
@@ -309,7 +311,7 @@ void mainTask(void *data)
 
 	init_pit();
 
-	// Wait up to 100mS. For the voltage to stabilise, especially on the RD5R and DM1801.
+	// Wait up to 100mS for the voltage to stabilise.
 	int batteryLowRetries = 100;
 	while((batteryLowRetries-- > 0) && (adcGetBatteryVoltage() < CUTOFF_VOLTAGE_UPPER_HYST))
 	{
@@ -320,9 +322,7 @@ void mainTask(void *data)
 	if (adcGetBatteryVoltage() < CUTOFF_VOLTAGE_UPPER_HYST)
 	{
 		showLowBattery();
-#if !defined(PLATFORM_RD5R)
 		GPIO_PinWrite(GPIO_Keep_Power_On, Pin_Keep_Power_On, 0);
-#endif
 		die(false);
 	}
 
@@ -340,11 +340,7 @@ void mainTask(void *data)
 #endif
 
 	// Clear boot melody and image
-#if defined(PLATFORM_GD77S)
-	if ((buttons & (BUTTON_SK2 | BUTTON_ORANGE)) == ((BUTTON_SK2 | BUTTON_ORANGE)))
-#else
 	if ((buttons & BUTTON_SK2) && ((keyboardRead() & (SCAN_UP | SCAN_DOWN)) == (SCAN_UP | SCAN_DOWN)))
-#endif
 	{
 		settingsEraseCustomContent();
 	}
@@ -352,6 +348,8 @@ void mainTask(void *data)
 	lastheardInitList();
 	codeplugInitCaches();
 	dmrIDCacheInit();
+	aprsInit();
+	aprsRxInit();
 	voicePromptsCacheInit();
 
 	if (wasRestoringDefaultsettings)
@@ -369,37 +367,6 @@ void mainTask(void *data)
 	codeplugGetSignallingDTMFDurations(&uiDataGlobal.DTMFContactList.durations);
 
 
-#if defined(PLATFORM_GD77S)
-	// Those act as a toggles
-
-	// Band limits
-	if ((buttons & (BUTTON_SK1 | BUTTON_PTT)) == (BUTTON_SK1 | BUTTON_PTT))
-	{
-		if (nonVolatileSettings.txFreqLimited != BAND_LIMITS_ON_LEGACY_DEFAULT)
-		{
-			settingsSet(nonVolatileSettings.txFreqLimited, BAND_LIMITS_ON_LEGACY_DEFAULT);
-		}
-		else
-		{
-			settingsSet(nonVolatileSettings.txFreqLimited, BAND_LIMITS_NONE);
-		}
-
-		voicePromptsInit();
-		voicePromptsAppendLanguageString(&currentLanguage->band_limits);
-		voicePromptsAppendLanguageString(nonVolatileSettings.txFreqLimited == BAND_LIMITS_ON_LEGACY_DEFAULT ? &currentLanguage->on : &currentLanguage->off);
-		voicePromptsPlay();
-	}
-	// Hotspot mode
-	else if ((buttons & BUTTON_SK1) == BUTTON_SK1)
-	{
-		settingsSet(nonVolatileSettings.hotspotType, (uint8_t) ((nonVolatileSettings.hotspotType == HOTSPOT_TYPE_MMDVM) ? HOTSPOT_TYPE_BLUEDV : HOTSPOT_TYPE_MMDVM));
-
-		voicePromptsInit();
-		voicePromptsAppendLanguageString(&currentLanguage->hotspot_mode);
-		voicePromptsAppendString((nonVolatileSettings.hotspotType == HOTSPOT_TYPE_MMDVM) ? "MMDVM" : "BlueDV");
-		voicePromptsPlay();
-	}
-#endif
 
 	menuSystemInit();
 
@@ -430,14 +397,28 @@ void mainTask(void *data)
 
 			handleTimerCallbacks();
 
+			dmrSmsTick();
+			aprsTick();
+			aprsRxTick();
+
 			keyboardCheckKeyEvent(&keys, &key_event); // Read keyboard state and event
 
 			buttonsCheckButtonsEvent(&buttons, &button_event, (keys.key != 0)); // Read button state and event
 
-			rotarySwitchCheckRotaryEvent(&rotary, &rotary_event); // Rotary switch state and event (GD-77S only)
+			rotarySwitchCheckRotaryEvent(&rotary, &rotary_event);
+
+			if (aprsIsTransmitting())
+			{
+				// Ignore operator input while an APRS packet is on air.
+				key_event = EVENT_KEY_NONE;
+				button_event = EVENT_BUTTON_NONE;
+				rotary_event = EVENT_KEY_NONE;
+				keys.key = 0;
+				keys.event = 0;
+				rotary = 0;
+			}
 
 
-#if !defined(PLATFORM_GD77S)
 			if (wasRestoringDefaultsettings && (menuSystemGetRootMenuNumber() != UI_SPLASH_SCREEN))
 			{
 				wasRestoringDefaultsettings = false;
@@ -452,7 +433,6 @@ void mainTask(void *data)
 
 				addTimerCallback(settingsUpdateAudioAlert, 500, false);// Need to delay playing this for a while, because otherwise it may get played before the volume is turned up enough to hear it.
 			}
-#endif
 
 			// VOX Checking
 			if (voxIsEnabled())
@@ -508,11 +488,7 @@ void mainTask(void *data)
 
 				if ((currentMenu == UI_CHANNEL_MODE) || (currentMenu == UI_VFO_MODE))
 				{
-#if defined(PLATFORM_RD5R)
-					ucFillRect(0, 0, 128, 8, true);
-#else
 					ucClearRows(0, 2, false);
-#endif
 					uiUtilityRenderHeader(uiVFOModeDualWatchIsScanning());
 					ucRenderRows(0, 2);
 				}
@@ -555,11 +531,7 @@ void mainTask(void *data)
 					}
 
 					// Lockout ORANGE AND BLUE (BLACK stay active regardless lock status, useful to trigger backlight)
-#if defined(PLATFORM_RD5R)
-					if ((button_event == EVENT_BUTTON_CHANGE) && (buttons & BUTTON_SK2))
-#else
 					if ((button_event == EVENT_BUTTON_CHANGE) && ((buttons & BUTTON_ORANGE) || (buttons & BUTTON_SK2)))
-#endif
 					{
 						if ((PTTToggledDown == false) && (menuSystemGetCurrentMenuNumber() != UI_LOCK_SCREEN))
 						{
@@ -606,7 +578,6 @@ void mainTask(void *data)
 
 			int trxMode = trxGetMode();
 
-#if ! defined(PLATFORM_GD77S)
 			if ((key_event == EVENT_KEY_CHANGE) && ((buttons & BUTTON_PTT) == 0) && (keys.key != 0))
 			{
 				if (KEYCHECK_LONGDOWN(keys, KEY_RED) && (uiVFOModeIsScanning() == false) && (uiChannelModeIsScanning() == false))
@@ -623,9 +594,7 @@ void mainTask(void *data)
 			// or Up/Down with LH on screen in Digital, is pressed, virtually release PTT
 			if (((nonVolatileSettings.bitfieldOptions & BIT_PTT_LATCH) && PTTToggledDown) &&
 					(((button_event & EVENT_BUTTON_CHANGE) && (
-#if ! defined(PLATFORM_RD5R)
 							(buttons & BUTTON_ORANGE) ||
-#endif
 							((trxMode != RADIO_MODE_ANALOG) && (buttons & BUTTON_SK2)))) ||
 							((keys.key != 0) && (keys.event & KEY_MOD_UP) &&
 									(((trxMode == RADIO_MODE_ANALOG) && keyboardKeyIsDTMFKey(keys.key)) == false) &&
@@ -672,7 +641,6 @@ void mainTask(void *data)
 					PTTToggledDown = false;
 				}
 			}
-#endif
 
 			if (button_event == EVENT_BUTTON_CHANGE)
 			{
@@ -738,22 +706,10 @@ void mainTask(void *data)
 							// changed since last above calls
 							if (menuSystemGetCurrentMenuNumber() != UI_MESSAGE_BOX)
 							{
-#if defined(PLATFORM_GD77S)
-								if (uiChannelModeTransmitDTMFContactForGD77S())
-								{
-									button_event = EVENT_BUTTON_NONE;
-									buttons &= ~BUTTON_PTT;
-								}
-								else
-								{
-#endif
 
 									rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
 
 									menuSystemPushNewMenu(UI_TX_SCREEN);
-#if defined(PLATFORM_GD77S)
-								}
-#endif
 							}
 							else
 							{
@@ -764,13 +720,11 @@ void mainTask(void *data)
 					}
 				}
 
-#if (! defined(PLATFORM_GD77S)) && (! defined(PLATFORM_RD5R))
 				if ((buttons & (BUTTON_SK1 | BUTTON_ORANGE | BUTTON_ORANGE_EXTRA_LONG_DOWN)) == (BUTTON_SK1 | BUTTON_ORANGE | BUTTON_ORANGE_EXTRA_LONG_DOWN))
 				{
 					settingsSaveSettings(true);
 					soundSetMelody(MELODY_ACK_BEEP);
 				}
-#endif
 
 				// Toggle backlight
 				if ((nonVolatileSettings.backlightMode == BACKLIGHT_MODE_MANUAL) && (buttons & BUTTON_SK1))
@@ -814,12 +768,6 @@ void mainTask(void *data)
 				}
 			}
 
-#if defined(PLATFORM_GD77S) && defined(READ_CPUID)
-			if ((buttons & (BUTTON_SK1 | BUTTON_ORANGE | BUTTON_PTT)) == (BUTTON_SK1 | BUTTON_ORANGE | BUTTON_PTT))
-			{
-				debugReadCPUID();
-			}
-#endif
 
 			ev.function = 0;
 			function_event = NO_EVENT;
@@ -830,29 +778,7 @@ void mainTask(void *data)
 				keyFunction = codeplugGetQuickkeyFunctionID(keys.key);
 				int menuFunction = QUICKKEY_MENUID(keyFunction);
 
-#if 0 // For demo screen
-				if (keys.key == '0')
-				{
-						static uint8_t demo = 90;
-						keyFunction = (UI_HOTSPOT_MODE << 8) | demo; // Hotspot demo mode (able to take screengrabs)
 
-						if (++demo > 99)
-						{
-							demo = 90;
-						}
-				}
-#endif
-
-#if defined(PLATFORM_RD5R)
-				if (keys.key == '5')
-				{
-					menuFunction = 0;
-					keyFunction = FUNC_TOGGLE_TORCH;
-					keyboardReset();
-				}
-				else
-				{
-#endif
 					if ((keyFunction != 0) && (currentMenu == UI_CHANNEL_MODE || currentMenu == UI_VFO_MODE || currentMenu == menuFunction))
 					{
 						if (QUICKKEY_TYPE(keyFunction) == QUICKKEY_MENU)
@@ -910,9 +836,6 @@ void mainTask(void *data)
 						}
 					}
 					keyboardReset();
-#if defined(PLATFORM_RD5R)
-				}
-#endif
 			}
 			ev.buttons = buttons;
 			ev.keys = keys;
@@ -985,19 +908,9 @@ void mainTask(void *data)
 				}
 			}
 
-#if defined(PLATFORM_RD5R)
-			if (keyFunction == FUNC_TOGGLE_TORCH)
-			{
-				torchToggle();
-			}
-#endif
 
 
-#if defined(PLATFORM_GD77S)
-			if (trxTransmissionEnabled == false &&
-#else
 			if ((menuSystemGetCurrentMenuNumber() != UI_TX_SCREEN) &&
-#endif
 					(batteryVoltage < (CUTOFF_VOLTAGE_LOWER_HYST + LOW_BATTERY_WARNING_VOLTAGE_DIFFERENTIAL)) &&
 					(fw_millis() > lowbatteryTimer))
 			{
@@ -1018,15 +931,10 @@ void mainTask(void *data)
 				}
 			}
 
-			// Low battery or poweroff (non RD-5R)
-#if defined(PLATFORM_RD5R)
-			if ((batteryVoltage < CUTOFF_VOLTAGE_LOWER_HYST)
-					&& (menuSystemGetCurrentMenuNumber() != UI_POWER_OFF))
-#else
+			// Low battery or poweroff
 			if (((GPIO_PinRead(GPIO_Power_Switch, Pin_Power_Switch) != 0)
 					|| (batteryVoltage < CUTOFF_VOLTAGE_LOWER_HYST))
 					&& (menuSystemGetCurrentMenuNumber() != UI_POWER_OFF))
-#endif
 			{
 				GPIO_PinWrite(GPIO_audio_amp_enable, Pin_audio_amp_enable, 0);
 				soundSetMelody(NULL);
@@ -1036,12 +944,10 @@ void mainTask(void *data)
 					showLowBattery();
 					powerOffFinalStage();
 				}
-#if ! defined(PLATFORM_RD5R)
 				else
 				{
 					menuSystemPushNewMenu(UI_POWER_OFF);
 				}
-#endif // ! PLATFORM_RD5R
 			}
 
 			if (((nonVolatileSettings.backlightMode == BACKLIGHT_MODE_AUTO)
@@ -1068,9 +974,6 @@ void mainTask(void *data)
 			soundTickMelody();
 			voxTick();
 
-#if defined(PLATFORM_RD5R) // Needed for platforms which can't control the poweroff
-			settingsSaveIfNeeded(false);
-#endif
 		}
 
 		if (!trxTransmissionEnabled && !trxIsTransmitting)
@@ -1116,8 +1019,16 @@ void mainTask(void *data)
 					}
 				}
 
-				rxPowerSavingTick(&ev,hasSignal);
-
+				if (aprsRxIsCapturing())
+				{
+					// APRS listen owns the HR-C6000/I2S path: keep the receiver
+					// powered so a packet arriving during an eco off-phase is not lost.
+					rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
+				}
+				else
+				{
+					rxPowerSavingTick(&ev,hasSignal);
+				}
 			}
 		}
 		vTaskDelay(0);
@@ -1145,11 +1056,7 @@ void debugReadCPUID(void)
 	vTaskDelay(portTICK_PERIOD_MS * 1);
 
 	buf[0] = 0;
-#if defined(PLATFORM_DM1801)
-	p = (uint8_t *)0x3800;
-#else
 	p = (uint8_t *)0x7f800;
-#endif
 	for(int i = 0; i < 36; i++)
 	{
 		sprintf(tmp, "%02x ", *p);

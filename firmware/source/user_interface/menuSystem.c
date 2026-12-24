@@ -82,6 +82,24 @@ menuDataGlobal_t menuDataGlobal =
 				NULL,// Language
 				NULL,// Private Call
 				NULL,// MessageBox
+				&menuDataSms,// SMS menu
+				NULL,// SMS compose
+				NULL,// SMS inbox
+				NULL,// SMS sent
+				NULL,// SMS message
+				NULL,// SMS quick text
+				NULL,// SMS quick text edit
+				NULL,// SMS options
+				&menuDataAprs,// APRS menu
+				NULL,// APRS send beacon
+				NULL,// APRS send message
+				NULL,// APRS inbox
+				NULL,// APRS sent
+				NULL,// APRS message
+				NULL,// APRS monitor
+				NULL,// APRS settings
+				NULL,// APRS text edit
+				NULL,// APRS coord edit
 		}
 };
 
@@ -118,7 +136,25 @@ static menuFunctionData_t menuFunctions[] =
 		{ menuContactDetails,       0 },
 		{ menuLanguage,             0 },
 		{ menuPrivateCall,          0 },
-		{ uiMessageBox,             0 }
+		{ uiMessageBox,             0 },
+		{ menuDisplayMenuList,      0 },// SMS menu
+		{ menuSMSCompose,           0 },
+		{ menuSMSFolder,            0 },// SMS inbox
+		{ menuSMSFolder,            0 },// SMS sent
+		{ menuSMSMessage,           0 },
+		{ menuSMSQuickText,         0 },
+		{ menuSMSQuickTextEdit,     0 },
+		{ menuSMSOptions,           0 },
+		{ menuDisplayMenuList,      0 },// APRS menu
+		{ menuAPRSBeacon,           0 },
+		{ menuAPRSCompose,          0 },
+		{ menuAPRSFolder,           0 },// APRS inbox
+		{ menuAPRSFolder,           0 },// APRS sent
+		{ menuAPRSMessage,          0 },
+		{ menuAPRSMonitor,          0 },
+		{ menuAPRSSettings,         0 },
+		{ menuAPRSTextEdit,         0 },
+		{ menuAPRSCoordEdit,        0 }
 };
 
 static void menuSystemCheckForFirstEntryAudible(menuStatus_t status)
@@ -355,6 +391,7 @@ const menuItemNewData_t mainMenuItems[] =
 	{ 150, MENU_RADIO_INFOS     },
 	{   6, MENU_CONTACTS_MENU   },
 	{   7, MENU_LAST_HEARD      },
+	{ LANGUAGE_STRING_OFFSET(sms), MENU_SMS_MENU },
 	{   8, MENU_FIRMWARE_INFO   },
 	{   9, MENU_OPTIONS         },
 	{  10, MENU_DISPLAY         },
@@ -362,12 +399,44 @@ const menuItemNewData_t mainMenuItems[] =
 	{  12, MENU_CHANNEL_DETAILS },
 	{  13, MENU_LANGUAGE        },
 	{   2, MENU_CREDITS         },
+	{ LANGUAGE_STRING_OFFSET(aprs), MENU_APRS_MENU },
 };
 
 const menuItemsList_t menuDataMainMenu =
 {
-	.numItems = 12,
+	.numItems = 14,
 	.items = mainMenuItems
+};
+
+static const menuItemNewData_t smsMenuItems[] =
+{
+	{ LANGUAGE_STRING_OFFSET(send_sms),    MENU_SMS_COMPOSE     },
+	{ LANGUAGE_STRING_OFFSET(inbox),       MENU_SMS_INBOX       },
+	{ LANGUAGE_STRING_OFFSET(quick_text),  MENU_SMS_QUICKTEXT   },
+	{ LANGUAGE_STRING_OFFSET(sent),        MENU_SMS_SENT        },
+	{ LANGUAGE_STRING_OFFSET(sms_options), MENU_SMS_OPTIONS     },
+};
+
+const menuItemsList_t menuDataSms =
+{
+	.numItems = 5,
+	.items = smsMenuItems
+};
+
+static const menuItemNewData_t aprsMenuItems[] =
+{
+	{ LANGUAGE_STRING_OFFSET(aprs_send_beacon), MENU_APRS_BEACON   },
+	{ LANGUAGE_STRING_OFFSET(aprs_send_msg),    MENU_APRS_COMPOSE  },
+	{ LANGUAGE_STRING_OFFSET(inbox),            MENU_APRS_INBOX    },
+	{ LANGUAGE_STRING_OFFSET(sent),             MENU_APRS_SENT     },
+	{ LANGUAGE_STRING_OFFSET(aprs_monitor),     MENU_APRS_MONITOR  },
+	{ LANGUAGE_STRING_OFFSET(aprs_settings),    MENU_APRS_SETTINGS },
+};
+
+const menuItemsList_t menuDataAprs =
+{
+	.numItems = 6,
+	.items = aprsMenuItems
 };
 
 static const menuItemNewData_t contactMenuItems[] =
@@ -460,11 +529,7 @@ int menuGetKeypadKeyValue(uiEvent_t *ev, bool digitsOnly)
 
 void menuUpdateCursor(int pos, bool moved, bool render)
 {
-#if defined(PLATFORM_RD5R)
-	const int MENU_CURSOR_Y = 32;
-#else
 	const int MENU_CURSOR_Y = 46;
-#endif
 
 	static uint32_t lastBlink = 0;
 	static bool     blink = false;
@@ -548,17 +613,10 @@ void menuSystemMenuDecrement(int32_t *currentItem, int32_t numItems)
 void menuDisplaySettingOption(const char *entryText, const char *valueText)
 {
 
-#if defined(PLATFORM_RD5R)
-	ucDrawRoundRect(2, DISPLAY_Y_POS_MENU_ENTRY_HIGHLIGHT - MENU_ENTRY_HEIGHT - 6, DISPLAY_SIZE_X - 4, (MENU_ENTRY_HEIGHT * 2) + 8, 2, true);
-	ucFillRoundRect(2, DISPLAY_Y_POS_MENU_ENTRY_HIGHLIGHT - MENU_ENTRY_HEIGHT - 6, DISPLAY_SIZE_X - 4, MENU_ENTRY_HEIGHT + 3, 2, true);
-
-	ucPrintCore(0, DISPLAY_Y_POS_MENU_START - MENU_ENTRY_HEIGHT - 4, entryText, FONT_SIZE_2, TEXT_ALIGN_CENTER, true);
-#else
 	ucDrawRoundRect(2, DISPLAY_Y_POS_MENU_ENTRY_HIGHLIGHT - MENU_ENTRY_HEIGHT - 2, DISPLAY_SIZE_X - 4, (MENU_ENTRY_HEIGHT * 2) + 4, 2, true);
 	ucFillRoundRect(2, DISPLAY_Y_POS_MENU_ENTRY_HIGHLIGHT - MENU_ENTRY_HEIGHT - 2, DISPLAY_SIZE_X - 4, MENU_ENTRY_HEIGHT, 2, true);
 
 	ucPrintCore(0, DISPLAY_Y_POS_MENU_START - MENU_ENTRY_HEIGHT + 2, entryText, FONT_SIZE_2, TEXT_ALIGN_CENTER, true);
-#endif
 
 	ucPrintCore(0, DISPLAY_Y_POS_MENU_START, valueText, FONT_SIZE_3, TEXT_ALIGN_CENTER, false);
 }

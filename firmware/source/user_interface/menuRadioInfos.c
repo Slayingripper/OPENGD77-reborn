@@ -180,9 +180,6 @@ static void updateScreen(bool forceRedraw)
 				ucPrintAt(((x - (4 * 8)) >> 1), 19 + 1, buffer, FONT_SIZE_3);
 				snprintf(buffer, 17, "%d%%", getBatteryPercentage());
 				ucPrintAt(((x - (strlen(buffer) * 8)) >> 1), (DISPLAY_SIZE_Y - 20)
-#if defined(PLATFORM_RD5R)
-						+ 7
-#endif
 						, buffer, FONT_SIZE_3);
 
 				uint32_t h = (uint32_t)(((averageBatteryVoltage - CUTOFF_VOLTAGE_UPPER_HYST) * battLevelHeight) / (BATTERY_MAX_VOLTAGE - CUTOFF_VOLTAGE_UPPER_HYST));
@@ -308,15 +305,9 @@ static void updateScreen(bool forceRedraw)
 			{
 				char buffer[17];
 				const int x = 102;
-#if defined(PLATFORM_RD5R)
-				const int temperatureHeight = (DISPLAY_SIZE_Y - 34);
-				const int tankVCenter = (DISPLAY_SIZE_Y - 10);
-				const int tankRadius = 9;
-#else
 				const int temperatureHeight = (DISPLAY_SIZE_Y - 40);
 				const int tankVCenter = (DISPLAY_SIZE_Y - 14);
 				const int tankRadius = 11;
-#endif
 
 				prevTemperature = temperature;
 				renderArrowOnly = false;

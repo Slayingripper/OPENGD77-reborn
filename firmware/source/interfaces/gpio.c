@@ -23,16 +23,12 @@ void gpioInitButtons(void)
 	PORT_SetPinMux(Port_PTT, Pin_PTT, kPORT_MuxAsGpio);
 	PORT_SetPinMux(Port_SK1, Pin_SK1, kPORT_MuxAsGpio);
 	PORT_SetPinMux(Port_SK2, Pin_SK2, kPORT_MuxAsGpio);
-#if ! defined(PLATFORM_RD5R)
 	PORT_SetPinMux(Port_Orange, Pin_Orange, kPORT_MuxAsGpio);
-#endif
 
 	GPIO_PinInit(GPIO_PTT, Pin_PTT, &pin_config_input);
 	GPIO_PinInit(GPIO_SK1, Pin_SK1, &pin_config_input);
 	GPIO_PinInit(GPIO_SK2, Pin_SK2, &pin_config_input);
-	#if ! defined(PLATFORM_RD5R)
 	GPIO_PinInit(GPIO_Orange, Pin_Orange, &pin_config_input);
-#endif
 }
 
 
@@ -45,7 +41,6 @@ void gpioInitCommon(void)
     CLOCK_EnableClock(kCLOCK_PortD);
     CLOCK_EnableClock(kCLOCK_PortE);
 
-#if !defined(PLATFORM_RD5R)
     // Power On/Off logic
     PORT_SetPinMux(Port_Keep_Power_On, Pin_Keep_Power_On, kPORT_MuxAsGpio);
     PORT_SetPinMux(Port_Power_Switch, Pin_Power_Switch, kPORT_MuxAsGpio);
@@ -56,7 +51,6 @@ void gpioInitCommon(void)
 
     // Power On/Off logic
 	GPIO_PinWrite(GPIO_Keep_Power_On, Pin_Keep_Power_On, 1);
-#endif
 
 
     // Speaker mute and RX/TX mux init
@@ -91,7 +85,6 @@ void gpioInitCommon(void)
 
 void gpioInitDisplay()
 {
-#if ! defined(PLATFORM_GD77S)
 	PORT_SetPinMux(Port_Display_CS, Pin_Display_CS, kPORT_MuxAsGpio);
 	PORT_SetPinMux(Port_Display_RST, Pin_Display_RST, kPORT_MuxAsGpio);
 	PORT_SetPinMux(Port_Display_RS, Pin_Display_RS, kPORT_MuxAsGpio);
@@ -100,11 +93,7 @@ void gpioInitDisplay()
 
 #ifdef DISPLAY_LED_PWM
 
-#if defined(PLATFORM_RD5R)
-    PORT_SetPinMux(Port_Display_Light, Pin_Display_Light, kPORT_MuxAlt7);/* Configured as PWM FTM0_CH2 */
-#else
     PORT_SetPinMux(Port_Display_Light, Pin_Display_Light, kPORT_MuxAlt4);/* Configured as PWM FTM0_CH3 */
-#endif
 
 	ftm_config_t ftmInfo;
 	ftm_chnl_pwm_signal_param_t ftmParam;
@@ -134,12 +123,10 @@ void gpioInitDisplay()
 	GPIO_PinInit(GPIO_Display_RS, Pin_Display_RS, &pin_config_output);
 	GPIO_PinInit(GPIO_Display_SCK, Pin_Display_SCK, &pin_config_output);
 	GPIO_PinInit(GPIO_Display_SDA, Pin_Display_SDA, &pin_config_output);
-#endif
 }
 
 void gpioSetDisplayBacklightIntensityPercentage(uint8_t intensityPercentage)
 {
-#if ! defined(PLATFORM_GD77S)
 #ifdef DISPLAY_LED_PWM
 	static uint8_t prevPercentage = 255;
 
@@ -152,7 +139,6 @@ void gpioSetDisplayBacklightIntensityPercentage(uint8_t intensityPercentage)
 		FTM_UpdateChnlEdgeLevelSelect(BOARD_FTM_BASEADDR, BOARD_FTM_CHANNEL, kFTM_HighTrue);    // Start channel output with updated dutycycle
 	}
 #endif
-#endif // ! PLATFORM_GD77S
 }
 
 void gpioInitFlash(void)
@@ -172,7 +158,6 @@ void gpioInitFlash(void)
 
 void gpioInitKeyboard(void)
 {
-	#if ! defined(PLATFORM_GD77S)
 	port_pin_config_t config =
 	{
 			kPORT_PullUp,
@@ -209,7 +194,6 @@ void gpioInitKeyboard(void)
     GPIO_PinInit(GPIO_Key_Row2, Pin_Key_Row2, &pin_config_input);
     GPIO_PinInit(GPIO_Key_Row3, Pin_Key_Row3, &pin_config_input);
     GPIO_PinInit(GPIO_Key_Row4, Pin_Key_Row4, &pin_config_input);
-#endif // ! PLATFORM_GD77S
 }
 
 void gpioInitLEDs(void)
@@ -220,26 +204,10 @@ void gpioInitLEDs(void)
     GPIO_PinInit(GPIO_LEDgreen, Pin_LEDgreen, &pin_config_output);
     GPIO_PinInit(GPIO_LEDred, Pin_LEDred, &pin_config_output);
 
-#if defined(PLATFORM_RD5R)
-	// Built-in torch
-	PORT_SetPinMux(Port_Torch, Pin_Torch, kPORT_MuxAsGpio);
-	GPIO_PinInit(GPIO_Torch, Pin_Torch, &pin_config_output);
-#endif
 }
 
 void gpioInitRotarySwitch(void)
 {
-#if defined(PLATFORM_GD77S)
-	PORT_SetPinMux(Port_RotarySW_Line0, Pin_RotarySW_Line0, kPORT_MuxAsGpio);
-	PORT_SetPinMux(Port_RotarySW_Line1, Pin_RotarySW_Line1, kPORT_MuxAsGpio);
-	PORT_SetPinMux(Port_RotarySW_Line2, Pin_RotarySW_Line2, kPORT_MuxAsGpio);
-	PORT_SetPinMux(Port_RotarySW_Line3, Pin_RotarySW_Line3, kPORT_MuxAsGpio);
-
-	GPIO_PinInit(GPIO_RotarySW_Line0, Pin_RotarySW_Line0, &pin_config_input);
-	GPIO_PinInit(GPIO_RotarySW_Line1, Pin_RotarySW_Line1, &pin_config_input);
-	GPIO_PinInit(GPIO_RotarySW_Line2, Pin_RotarySW_Line2, &pin_config_input);
-	GPIO_PinInit(GPIO_RotarySW_Line3, Pin_RotarySW_Line3, &pin_config_input);
-#endif
 }
 
 void gpioInitC6000Interface(void)

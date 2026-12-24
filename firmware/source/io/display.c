@@ -27,7 +27,6 @@
 
 void displayInit(bool isInverseColour)
 {
-#if ! defined(PLATFORM_GD77S)
 
 	// Init pins
 	GPIO_PinWrite(GPIO_Display_CS, Pin_Display_CS, 1);
@@ -43,12 +42,10 @@ void displayInit(bool isInverseColour)
 	vTaskDelay(portTICK_PERIOD_MS * 5);
 
 	ucBegin(isInverseColour);
-#endif // ! PLATFORM_GD77S
 }
 
 void displayEnableBacklight(bool enable)
 {
-#if ! defined(PLATFORM_GD77S)
 	if (enable)
 	{
 #ifdef DISPLAY_LED_PWM
@@ -66,14 +63,10 @@ void displayEnableBacklight(bool enable)
 		GPIO_PinWrite(GPIO_Display_Light, Pin_Display_Light, 0);
 #endif
 	}
-#endif // ! PLATFORM_GD77S
 }
 
 bool displayIsBacklightLit(void)
 {
-#if defined(PLATFORM_GD77S)
-	return false;
-#else
 #ifdef DISPLAY_LED_PWM
 	uint32_t cnv = BOARD_FTM_BASEADDR->CONTROLS[BOARD_FTM_CHANNEL].CnV;
 	uint32_t mod = BOARD_FTM_BASEADDR->MOD;
@@ -92,7 +85,6 @@ bool displayIsBacklightLit(void)
 #else
 	return (GPIO_PinRead(GPIO_Display_Light, Pin_Display_Light) == 1);
 #endif
-#endif // PLATFORM_GD77S
 }
 
 

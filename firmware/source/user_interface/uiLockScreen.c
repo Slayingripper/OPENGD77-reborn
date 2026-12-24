@@ -100,16 +100,9 @@ static void redrawScreen(bool update, bool state)
 
 		ucPrintCentered(6, buf, FONT_SIZE_3);
 
-#if defined(PLATFORM_RD5R)
-
-		ucPrintCentered(14, currentLanguage->locked, FONT_SIZE_3);
-		ucPrintCentered(24, currentLanguage->press_blue_plus_star, FONT_SIZE_1);
-		ucPrintCentered(32, currentLanguage->to_unlock, FONT_SIZE_1);
-#else
 		ucPrintCentered(22, currentLanguage->locked, FONT_SIZE_3);
 		ucPrintCentered(40, currentLanguage->press_blue_plus_star, FONT_SIZE_1);
 		ucPrintCentered(48, currentLanguage->to_unlock, FONT_SIZE_1);
-#endif
 
 		voicePromptsInit();
 		voicePromptsAppendPrompt(PROMPT_SILENCE);

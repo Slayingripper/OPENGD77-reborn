@@ -175,14 +175,12 @@ static void cpsHandleWriteCommand(void)
 		case 3:
 			if (sector >= 0)
 			{
-#if !defined(PLATFORM_GD77S)
 				// Temporary hack to automatically set Prompt to Level 1
 				// A better solution will be added to the CPS and firmware at a later date.
 				if ((sector * 4096) == VOICE_PROMPTS_FLASH_HEADER_ADDRESS)
 				{
 					nonVolatileSettings.audioPromptMode = AUDIO_PROMPT_MODE_VOICE_LEVEL_1;
 				}
-#endif
 
 				taskEXIT_CRITICAL();
 				ok = SPI_Flash_eraseSector(sector * 4096);
@@ -433,67 +431,6 @@ static void handleCPSRequest(void)
 			break;
 	}
 }
-#if 0
-void send_packet(uint8_t val_0x82, uint8_t val_0x86, int ram)
-{
-	taskENTER_CRITICAL();
-	if ((HR_C6000_datalogging) && ((com_buffer_cnt+8+(ram+1))<=COM_BUFFER_SIZE))
-	{
-		add_to_commbuffer((com_buffer_cnt >> 8) & 0xff);
-		add_to_commbuffer((com_buffer_cnt >> 0) & 0xff);
-		add_to_commbuffer(val_0x82);
-		add_to_commbuffer(val_0x86);
-		add_to_commbuffer(tmp_val_0x51);
-		add_to_commbuffer(tmp_val_0x52);
-		add_to_commbuffer(tmp_val_0x57);
-		add_to_commbuffer(tmp_val_0x5f);
-		for (int i=0;i<=ram;i++)
-		{
-			add_to_commbuffer(DMR_frame_buffer[i]);
-		}
-	}
-	taskEXIT_CRITICAL();
-}
-
-uint8_t tmp_ram1[256];
-uint8_t tmp_ram2[256];
-
-void send_packet_big(uint8_t val_0x82, uint8_t val_0x86, int ram1, int ram2)
-{
-	taskENTER_CRITICAL();
-	if ((HR_C6000_datalogging) && ((com_buffer_cnt+8+(ram1+1)+(ram2+1))<=COM_BUFFER_SIZE))
-	{
-		add_to_commbuffer((com_buffer_cnt >> 8) & 0xff);
-		add_to_commbuffer((com_buffer_cnt >> 0) & 0xff);
-		add_to_commbuffer(val_0x82);
-		add_to_commbuffer(val_0x86);
-		add_to_commbuffer(tmp_val_0x51);
-		add_to_commbuffer(tmp_val_0x52);
-		add_to_commbuffer(tmp_val_0x57);
-		add_to_commbuffer(tmp_val_0x5f);
-		for (int i=0;i<=ram1;i++)
-		{
-			add_to_commbuffer(tmp_ram1[i]);
-		}
-		for (int i=0;i<=ram2;i++)
-		{
-			add_to_commbuffer(tmp_ram2[i]);
-		}
-	}
-	taskEXIT_CRITICAL();
-}
-
-void add_to_commbuffer(uint8_t value)
-{
-	com_buffer[com_buffer_write_idx]=value;
-	com_buffer_cnt++;
-	com_buffer_write_idx++;
-	if (com_buffer_write_idx==COM_BUFFER_SIZE)
-	{
-		com_buffer_write_idx=0;
-	}
-}
-#endif
 void USB_DEBUG_PRINT(char *str)
 {
 	strcpy((char*)usbComSendBuf, str);

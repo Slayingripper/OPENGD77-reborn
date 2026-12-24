@@ -55,6 +55,30 @@ typedef enum
 	BIT_ALL_LEDS_DISABLED           = (1 << 6)
 } bitfieldOptions_t;
 
+#define APRS_CALL_MAX           6U
+#define APRS_COMMENT_MAX        32U
+#define APRS_TEXT_MAX           64U
+
+/* APRS setting flags (aprsSettings_t.flags). */
+#define APRS_FLAG_POS_VALID     0x01U
+#define APRS_FLAG_BAUD300       0x02U
+#define APRS_FLAG_AUTO_BEACON   0x04U
+#define APRS_FLAG_BG_RX         0x08U
+#define APRS_FLAG_AUTO_ACK      0x10U
+
+typedef struct __attribute__((packed))
+{
+	char     callsign[APRS_CALL_MAX + 1U]; // uppercase, NUL terminated
+	char     comment[APRS_COMMENT_MAX + 1U];
+	int32_t  latE6;                        // degrees * 1,000,000
+	int32_t  lonE6;
+	uint8_t  ssid;                         // 0..15
+	uint8_t  pathMode;                     // APRS_PATH_* below
+	uint8_t  symbol;                       // primary table symbol
+	uint8_t  flags;                        // APRS_FLAG_*
+	uint16_t beaconIntervalMin;            // auto beacon interval in minutes
+} aprsSettings_t;
+
 typedef struct
 {
 	int 			magicNumber;
@@ -103,7 +127,20 @@ typedef struct
 	uint8_t			audioPromptMode;
 	int8_t			temperatureCalibration;// Units of 0.5 deg C
 	uint8_t			ecoLevel;// Power saving / economy level
+	uint8_t			smsAckWait;// 0 = send without waiting for ACK, 1 = wait for ACK
+	uint8_t			smsInFilter;// see SMS_IN_FILTER enum
+
+	// FM APRS (no GPS; fixed/manual position).  Stored packed so the layout is
+	// stable across compiler versions and EEPROM upgrades.
+	aprsSettings_t	aprs;
 } settingsStruct_t;
+
+typedef enum SMS_IN_FILTER_TYPE
+{
+	SMS_IN_FILTER_NONE = 0,
+	SMS_IN_FILTER_PC,
+	NUM_SMS_IN_FILTER_LEVELS
+} smsInFilter_t;
 
 typedef enum DMR_DESTINATION_FILTER_TYPE
 {

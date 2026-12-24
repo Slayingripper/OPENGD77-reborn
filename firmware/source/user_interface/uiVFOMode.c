@@ -175,11 +175,7 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 
 					if (uiDataGlobal.Scan.active && (uiDataGlobal.Scan.state == SCAN_PAUSED))
 					{
-#if defined(PLATFORM_RD5R)
-						ucClearRows(0, 1, false);
-#else
 						ucClearRows(0, 2, false);
-#endif
 						uiUtilityRenderHeader(false);
 					}
 					else
@@ -229,13 +225,9 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 				// Scanning barrier
 				if (uiDataGlobal.Scan.toneActive)
 				{
-#if defined(PLATFORM_RD5R) // virtual ORANGE button will be implemented later, this CPP will be removed then.
-					if ((ev->keys.key != 0) && (ev->keys.event & KEY_MOD_UP))
-#else
 					// PTT key is already handled in main().
 					if (((ev->events & BUTTON_EVENT) && BUTTONCHECK_SHORTUP(ev, BUTTON_ORANGE)) ||
 							((ev->keys.key != 0) && (ev->keys.event & KEY_MOD_UP)))
-#endif
 					{
 						uiVFOModeStopScanning();
 					}
@@ -300,6 +292,10 @@ void uiVFOModeUpdateScreen(int txTimeSecs)
 					if (uiDataGlobal.displayChannelSettings)
 					{
 						uint32_t PCorTG = ((nonVolatileSettings.overrideTG != 0) ? nonVolatileSettings.overrideTG : currentContactData.tgNumber);
+						if ((nonVolatileSettings.overrideTG == 0) && (currentContactData.callType == CONTACT_CALLTYPE_PC))
+						{
+							PCorTG |= (PC_CALL_FLAG << 24);
+						}
 
 						snprintf(buffer, bufferLen, "%s %d",
 								(((PCorTG >> 24) == PC_CALL_FLAG) ? currentLanguage->pc : currentLanguage->tg),
@@ -429,20 +425,12 @@ void uiVFOModeUpdateScreen(int txTimeSecs)
 					int8_t xCursor = -1;
 					int8_t yCursor = -1;
 					int labelsVOffset =
-#if defined(PLATFORM_RD5R)
-							4;
-#else
 							0;
-#endif
 
 					if ((screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_NORMAL) ||
 							(screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_DUAL_SCAN))
 					{
-#if defined(PLATFORM_RD5R)
-						const char *FREQ_DISP_STR = "%c%c%c.%c%c%c%c%c";
-#else
 						const char *FREQ_DISP_STR = "%c%c%c.%c%c%c%c%c MHz";
-#endif
 
 						snprintf(buffer, bufferLen, FREQ_DISP_STR, uiDataGlobal.FreqEnter.digits[0], uiDataGlobal.FreqEnter.digits[1], uiDataGlobal.FreqEnter.digits[2],
 								uiDataGlobal.FreqEnter.digits[3], uiDataGlobal.FreqEnter.digits[4], uiDataGlobal.FreqEnter.digits[5], uiDataGlobal.FreqEnter.digits[6], uiDataGlobal.FreqEnter.digits[7]);
@@ -625,6 +613,10 @@ static void loadChannelData(void)
 			else
 			{
 				trxTalkGroupOrPcId = currentContactData.tgNumber;
+				if (currentContactData.callType == CONTACT_CALLTYPE_PC)
+				{
+					trxTalkGroupOrPcId |= (PC_CALL_FLAG << 24);
+				}
 				trxUpdateTsForCurrentChannelWithSpecifiedContact(&currentContactData);
 			}
 		}
@@ -729,14 +721,12 @@ static void handleEvent(uiEvent_t *ev)
 	if (ev->events & BUTTON_EVENT)
 	{
 
-#if ! defined(PLATFORM_RD5R)
 		// Stop the scan if any button is pressed.
 		if (uiDataGlobal.Scan.active && BUTTONCHECK_DOWN(ev, BUTTON_ORANGE))
 		{
 			uiVFOModeStopScanning();
 			return;
 		}
-#endif
 
 		if (repeatVoicePromptOnSK1(ev))
 		{
@@ -835,7 +825,6 @@ static void handleEvent(uiEvent_t *ev)
 			return;
 		}
 
-#if !defined(PLATFORM_RD5R)
 		if (BUTTONCHECK_SHORTUP(ev, BUTTON_ORANGE))
 		{
 			if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
@@ -855,7 +844,6 @@ static void handleEvent(uiEvent_t *ev)
 
 			return;
 		}
-#endif
 	}
 
 	if (ev->events & KEY_EVENT)
@@ -1043,19 +1031,6 @@ static void handleEvent(uiEvent_t *ev)
 					return;// The event has been handled
 				}
 
-#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S)
-				if ((trxGetMode() == RADIO_MODE_DIGITAL) && (getAudioAmpStatus() & AUDIO_AMP_MODE_RF))
-				{
-					clearActiveDMRID();
-				}
-				menuVFOExitStatus |= MENU_STATUS_FORCE_FIRST;// Audible signal that the Channel screen has been selected
-				menuSystemSetCurrentMenu(UI_CHANNEL_MODE);
-#endif
-				return;
-			}
-#if defined(PLATFORM_DM1801) || defined(PLATFORM_RD5R)
-			else if (KEYCHECK_SHORTUP(ev->keys, KEY_VFO_MR))
-			{
 				if ((trxGetMode() == RADIO_MODE_DIGITAL) && (getAudioAmpStatus() & AUDIO_AMP_MODE_RF))
 				{
 					clearActiveDMRID();
@@ -1064,38 +1039,6 @@ static void handleEvent(uiEvent_t *ev)
 				menuSystemSetCurrentMenu(UI_CHANNEL_MODE);
 				return;
 			}
-#endif
-#if defined(PLATFORM_RD5R)
-		else if (KEYCHECK_LONGDOWN(ev->keys, KEY_VFO_MR) && (BUTTONCHECK_DOWN(ev, BUTTON_SK1) == 0))
-		{
-			if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
-			{
-				announceItem(PROMPT_SEQUENCE_BATTERY, AUDIO_PROMPT_MODE_VOICE_LEVEL_1);
-			}
-			else
-			{
-				menuSystemPushNewMenu(UI_VFO_QUICK_MENU);
-
-				// Trick to beep (AudioAssist), since ORANGE button doesn't produce any beep event
-				ev->keys.event |= KEY_MOD_UP;
-				ev->keys.key = 127;
-				menuVFOExitStatus |= (MENU_STATUS_LIST_TYPE | MENU_STATUS_FORCE_FIRST);
-				// End Trick
-			}
-
-			return;
-		}
-#endif
-#if defined(PLATFORM_DM1801)
-			else if (KEYCHECK_SHORTUP(ev->keys, KEY_A_B))
-			{
-				settingsSet(nonVolatileSettings.currentVFONumber, (1 - nonVolatileSettings.currentVFONumber));// Switch to other VFO
-				currentChannelData = &settingsVFOChannel[nonVolatileSettings.currentVFONumber];
-				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
-				menuSystemPopAllAndDisplayRootMenu(); // Force to set all TX/RX settings.
-				return;
-			}
-#endif
 			else if (KEYCHECK_LONGDOWN(ev->keys, KEY_RIGHT))
 			{
 				// Long press allows the 5W+ power setting to be selected immediately
@@ -1465,11 +1408,7 @@ static void stepFrequency(int increment)
 // ---------------------------------------- Quick Menu functions -------------------------------------------------------------------
 enum VFO_SCREEN_QUICK_MENU_ITEMS // The last item in the list is used so that we automatically get a total number of items in the list
 {
-#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_RD5R)
 	VFO_SCREEN_QUICK_MENU_VFO_A_B = 0, VFO_SCREEN_QUICK_MENU_TX_SWAP_RX,
-#elif defined(PLATFORM_DM1801)
-	VFO_SCREEN_QUICK_MENU_TX_SWAP_RX = 0,
-#endif
 	VFO_SCREEN_QUICK_MENU_BOTH_TO_RX, VFO_SCREEN_QUICK_MENU_BOTH_TO_TX,
 	VFO_SCREEN_QUICK_MENU_FILTER_FM,
 	VFO_SCREEN_QUICK_MENU_FILTER_DMR,
@@ -1637,11 +1576,9 @@ static void updateQuickMenuScreen(bool isFirstRun)
 
 		switch(mNum)
 		{
-#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_RD5R)
 			case VFO_SCREEN_QUICK_MENU_VFO_A_B:
 				sprintf(rightSideVar, "VFO:%c", ((uiDataGlobal.QuickMenu.tmpVFONumber == 0) ? 'A' : 'B'));
 				break;
-#endif
 			case VFO_SCREEN_QUICK_MENU_TX_SWAP_RX:
 				prompt = PROMPT_VFO_EXCHANGE_TX_RX;
 				strcpy(rightSideVar, "Tx <--> Rx");
@@ -1782,13 +1719,11 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 	{
-#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_RD5R)
 		if (nonVolatileSettings.currentVFONumber != uiDataGlobal.QuickMenu.tmpVFONumber)
 		{
 			settingsSet(nonVolatileSettings.currentVFONumber, uiDataGlobal.QuickMenu.tmpVFONumber);
 			currentChannelData = &settingsVFOChannel[nonVolatileSettings.currentVFONumber];
 		}
-#endif
 		toneScanCSS = uiDataGlobal.QuickMenu.tmpToneScanCSS;
 
 		switch(menuDataGlobal.currentItemIndex)
@@ -1918,12 +1853,7 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 		menuSystemPopPreviousMenu();
 		return;
 	}
-#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_RD5R)
- #if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S)
 	else if (((ev->events & BUTTON_EVENT) && BUTTONCHECK_SHORTUP(ev, BUTTON_ORANGE)) && (menuDataGlobal.currentItemIndex == VFO_SCREEN_QUICK_MENU_VFO_A_B))
- #elif defined(PLATFORM_RD5R)
-	else if (KEYCHECK_SHORTUP(ev->keys, KEY_VFO_MR) && (menuDataGlobal.currentItemIndex == VFO_SCREEN_QUICK_MENU_VFO_A_B))
- #endif
 	{
 		settingsSet(nonVolatileSettings.currentVFONumber, (1 - uiDataGlobal.QuickMenu.tmpVFONumber));// Switch to other VFO
 		currentChannelData = &settingsVFOChannel[nonVolatileSettings.currentVFONumber];
@@ -1939,20 +1869,17 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 		}
 		return;
 	}
-#endif
 	else if (KEYCHECK_PRESS(ev->keys, KEY_RIGHT))
 	{
 		isDirty = true;
 		switch(menuDataGlobal.currentItemIndex)
 		{
-#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_RD5R)
 			case VFO_SCREEN_QUICK_MENU_VFO_A_B:
 				if (uiDataGlobal.QuickMenu.tmpVFONumber == 0)
 				{
 					uiDataGlobal.QuickMenu.tmpVFONumber = 1;
 				}
 				break;
-#endif
 			case VFO_SCREEN_QUICK_MENU_FILTER_FM:
 				if (uiDataGlobal.QuickMenu.tmpAnalogFilterLevel < NUM_ANALOG_FILTER_LEVELS - 1)
 				{
@@ -1996,7 +1923,6 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 		isDirty = true;
 		switch(menuDataGlobal.currentItemIndex)
 		{
-#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_RD5R)
 			case VFO_SCREEN_QUICK_MENU_VFO_A_B:
 				if (uiDataGlobal.QuickMenu.tmpVFONumber == 1)
 				{
@@ -2004,7 +1930,6 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 				}
 				menuQuickVFOExitStatus |= MENU_STATUS_FORCE_FIRST;
 				break;
-#endif
 			case VFO_SCREEN_QUICK_MENU_FILTER_FM:
 				if (uiDataGlobal.QuickMenu.tmpAnalogFilterLevel > ANALOG_FILTER_NONE)
 				{

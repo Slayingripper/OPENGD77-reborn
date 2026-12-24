@@ -17,6 +17,7 @@
  */
 #include "dmr_codec/codec.h"
 #include "functions/sound.h"
+#include "functions/aprsRx.h"
 #include "functions/voicePrompts.h"
 #include "functions/settings.h"
 #include "user_interface/uiLocalisation.h"
@@ -252,6 +253,7 @@ void voicePromptsAppendLanguageString(const char * const *languageStringAdd)
 
 void voicePromptsPlay(void)
 {
+	aprsRxCaptureStop();
 	if (nonVolatileSettings.audioPromptMode < AUDIO_PROMPT_MODE_VOICE_LEVEL_1)
 	{
 		return;

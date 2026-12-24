@@ -22,28 +22,8 @@
 #include "user_interface/menuSystem.h"
 #include "functions/settings.h"
 
-#if defined(PLATFORM_GD77S)
-#define ANNOUNCE_STATIC
-#else
 #define ANNOUNCE_STATIC static
-#endif
 
-#if defined(PLATFORM_GD77S)
-// Displaying ANNOUNCE_STATIC here is a bit overkill but it makes things clearer.
-ANNOUNCE_STATIC void announceRadioMode(bool voicePromptWasPlaying);
-ANNOUNCE_STATIC void announceZoneName(bool voicePromptWasPlaying);
-ANNOUNCE_STATIC void announceContactNameTgOrPc(bool voicePromptWasPlaying);
-ANNOUNCE_STATIC void announcePowerLevel(bool voicePromptWasPlaying);
-ANNOUNCE_STATIC void announceBatteryPercentage(void);
-ANNOUNCE_STATIC void announceTS(void);
-ANNOUNCE_STATIC void announceCC(void);
-ANNOUNCE_STATIC void announceChannelName(bool voicePromptWasPlaying);
-ANNOUNCE_STATIC void announceFrequency(void);
-ANNOUNCE_STATIC void announceVFOChannelName(void);
-ANNOUNCE_STATIC void announceVFOAndFrequency(bool announceVFOName);
-ANNOUNCE_STATIC void announceSquelchLevel(bool voicePromptWasPlaying);
-
-#endif
 
 typedef enum
 {

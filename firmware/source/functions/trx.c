@@ -21,6 +21,7 @@
 #include "hardware/HR-C6000.h"
 #include "functions/settings.h"
 #include "functions/trx.h"
+#include "functions/aprsRx.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include <FreeRTOS.h>
@@ -279,6 +280,7 @@ int trxGetBandwidthIs25kHz(void)
 
 void trxSetModeAndBandwidth(int mode, bool bandwidthIs25kHz)
 {
+	aprsRxCaptureStop();
 	digitalSignalReceived = false;
 	analogSignalReceived = false;
 	txtNextRssiNoiseSamplePIT = PITCounter + RSSI_NOISE_SAMPLE_PERIOD_PIT;
@@ -540,7 +542,9 @@ bool trxCheckAnalogSquelch(void)
 				{
 					if (!voicePromptsIsPlaying())
 					{
-						GPIO_PinWrite(GPIO_RX_audio_mux, Pin_RX_audio_mux, 1); // Set the audio path to AT1846 -> audio amp.
+						// While APRS RX capture owns the HR-C6000, keep the
+						// switch low so AT1846S FM audio still reaches it.
+						GPIO_PinWrite(GPIO_RX_audio_mux, Pin_RX_audio_mux, aprsRxIsCapturing() ? 0 : 1);
 						enableAudioAmp(AUDIO_AMP_MODE_RF);
 						displayLightTrigger(false);
 						analogTriggeredAudio = false;
@@ -724,6 +728,7 @@ void trxSetRX(void)
 
 void trxSetTX(void)
 {
+	aprsRxCaptureStop();
 	if ((currentTxFrequency != lastSetTxFrequency) || (lastSetTxPowerLevel != txPowerLevel))
 	{
 		trxCurrentBand[TRX_TX_FREQ_BAND] = trxGetBandFromFrequency(currentTxFrequency);
@@ -933,26 +938,11 @@ void trxSetPowerFromLevel(int powerLevel)
 void trxUpdate_PA_DAC_Drive(void)
 {
 // Note. Fraction values for 200Mhz are currently the same as the VHF band, because there isn't any way to set the 1W value on 220Mhz as there are only 2 calibration tables
-#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S)
 
 static const float fractionalPowers[3][7] = {	{0.59,0.73,0.84,0.93,0.60,0.72,0.77},// VHF
 												{0.62,0.75,0.85,0.93,0.49,0.64,0.71},// 220Mhz
 												{0.62,0.75,0.85,0.93,0.49,0.64,0.71}};// UHF
 
-#elif defined(PLATFORM_DM1801)
-
-
-static const float fractionalPowers[3][7] = {	{0.28,0.37,0.62,0.82,0.60,0.72,0.77},// VHF - THESE VALUE HAVE NOT BEEN CALIBRATED
-												{0.28,0.37,0.62,0.82,0.49,0.64,0.73},// 220Mhz - THESE VALUE HAVE NOT BEEN CALIBRATED
-												{0.05,0.25,0.51,0.75,0.49,0.64,0.71}};// UHF - THESE VALUE HAVE NOT BEEN CALIBRATED
-
-#elif defined(PLATFORM_RD5R)
-
-static const float fractionalPowers[3][7] = {	{0.37,0.54,0.73,0.87,0.49,0.64,0.73},// VHF
-												{0.28,0.37,0.62,0.82,0.49,0.64,0.71},// 220Mhz - THESE VALUE HAVE NOT BEEN CALIBRATED
-												{0.05,0.25,0.45,0.85,0.49,0.64,0.71}};// UHF
-
-#endif
 
 	switch(txPowerLevel)
 	{

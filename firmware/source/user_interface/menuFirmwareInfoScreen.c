@@ -43,7 +43,6 @@ menuStatus_t menuFirmwareInfoScreen(uiEvent_t *ev, bool isFirstRun)
 
 static void updateScreen(void)
 {
-#if !defined(PLATFORM_GD77S)
 	char buf[17];
 	char * const *radioModel;
 
@@ -53,34 +52,17 @@ static void updateScreen(void)
 
 	ucClearBuf();
 
-#if defined(PLATFORM_GD77)
 	radioModel = (char * const *)&currentLanguage->openGD77;
-#elif defined(PLATFORM_DM1801)
-	radioModel = (char * const *)&currentLanguage->openDM1801;
-#elif defined(PLATFORM_RD5R)
-	radioModel = (char * const *)&currentLanguage->openRD5R;
-#endif
 
-#if defined(PLATFORM_RD5R)
-	ucPrintCentered(2, *radioModel, FONT_SIZE_3);
-#else
 	ucPrintCentered(5, *radioModel, FONT_SIZE_3);
-#endif
 
 
 
-#if defined(PLATFORM_RD5R)
-	ucPrintCentered(14, currentLanguage->built, FONT_SIZE_2);
-	ucPrintCentered(24,__TIME__, FONT_SIZE_2);
-	ucPrintCentered(32,__DATE__, FONT_SIZE_2);
-	ucPrintCentered(40, buf, FONT_SIZE_2);
-#else
 	ucPrintCentered(24, currentLanguage->built, FONT_SIZE_2);
 	ucPrintCentered(34,__TIME__, FONT_SIZE_2);
 	ucPrintCentered(44,__DATE__, FONT_SIZE_2);
 	ucPrintCentered(54, buf, FONT_SIZE_2);
 
-#endif
 
 	voicePromptsInit();
 	voicePromptsAppendLanguageString((const char * const *)radioModel);
@@ -92,7 +74,6 @@ static void updateScreen(void)
 	promptsPlayNotAfterTx();
 
 	ucRender();
-#endif
 }
 
 

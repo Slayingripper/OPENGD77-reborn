@@ -1,13 +1,16 @@
 ![](media/OpenGD77-logo.png)
 
-# OpenGD77 / OpenGD77S / OpenDM1801 / OpenRD5R User Guide
+# OPENGD77-reborn GD-77 User Guide
 
-For the latest information and discussions, please refer to the development and community forum at <https://opengd77.com>
+This guide covers the **OPENGD77-reborn** GD-77 firmware. For the open-source
+project, release files, simulator and issue tracker see
+<https://github.com/Slayingripper/OPENGD77-reborn>. Original OpenGD77 community
+discussion and historical resources are at <https://opengd77.com>.
 
 <!-- TOC titleSize:2 tabSpaces:2 depthFrom:1 depthTo:6 withLinks:1 updateOnSave:1 orderedList:0 skip:0 title:1 charForUnorderedList:* -->
 
 ## Table of Contents
-* [OpenGD77 / OpenGD77S / OpenDM1801 / OpenRD5R User Guide](#opengd77--opengd77s--opendm1801--openrd5r-user-guide)
+* [OPENGD77-reborn GD-77 User Guide](#opengd77-reborn-gd-77-user-guide)
   * [Introduction](#introduction)
     * [Download links and other resources](#download-links-and-other-resources)
   * [Installation](#installation)
@@ -135,6 +138,8 @@ For the latest information and discussions, please refer to the development and 
       * [VOX](#vox)
 	  * [Channel Power](#ch-power)
       * [Accepting and saving the changes to the channel](#accepting-and-saving-the-changes-to-the-channel)
+    * [SMS (DMR text messages)](#sms-dmr-text-messages)
+    * [APRS (FM packet, no GPS)](#aprs-fm-packet-no-gps)
     * [Credits Screen](#credits-screen)
 	
   * [User definable number key functionality QuickKeys](#user-definable-number-key-functionality-quickkeys) 	
@@ -173,48 +178,53 @@ For the latest information and discussions, please refer to the development and 
 
 ## Introduction
 
-This user guide is a work in progress as is the OpenGD77, OpenGD77S, OpenDM1801 and OpenRD5R firmware.
+This user guide is a work in progress for the **OPENGD77-reborn** firmware,
+which is an open continuation of OpenGD77 focused on the **Radioddity GD-77**
+(TYT MD-760 hardware).
 
-Due to the rapid pace of development some photos of screens are now out of date and not completely accurate.
+Due to the rapid pace of development some photos of screens are now out of
+date and not completely accurate.
 
-The photos will be updated when the firmware in a particular area stabilises.
-
-The intention of the project is to create a fully featured non-commercial firmware that entirely replaces the Radioddity GD-77, and Baofeng DM-1801 factory firmware.
-This firmware is specifically designed for **Amateur Radio** use, and has features not available in the official firmware.
-The license forbids commerial use of this firmware.
+The intention of the project is to create a fully featured non-commercial
+firmware that entirely replaces the Radioddity GD-77 factory firmware, adding
+cleartext DMR SMS and native FM APRS without GPS. This firmware is specifically
+designed for **Amateur Radio** use. The original OpenGD77 was released under
+the GNU General Public License v2, and this continuation is distributed under
+the same GPL v2 license, with complete corresponding source published in the
+repository; the license forbids commercial use of this firmware.
 
 *Note:*
 
 - **The firmware is still under development and there are some key areas of functionality which are supported in the official firmware but not in this firmware**
-- SMS message Tx and Rx **are not currently supported**, but may possibly be supported in the future.
+- SMS message Tx and Rx **are supported** in this GD-77-only build (cleartext DMR SMS; see the **SMS** section below).
+- FM APRS beacon/message transmission and 1200 baud APRS reception/decoding **are supported** in this GD-77-only build without GPS (fixed manual position; see the **APRS** section below).
 - Scan Lists **are not supported** because Channel or Zone scan feature provides almost identical functionality.
 - Privacy and Encryption **will not** be supported, as its illegal for Amateur Radio use, developers in some countries (*e.g.* Australia) are now legally required to put a back door access into any encryption systems at the request of the government, hence effectively making it illegal or impossible to develop systems that contain encryption.
 
 
 ### Download links and other resources
 
-**Firmware binaries:**
+**Firmware binaries, source and simulator:**
 
-- **Latest version:**
-<https://github.com/rogerclarkmelbourne/OpenGD77/releases>
+- **OPENGD77-reborn repository and releases:**
+<https://github.com/Slayingripper/OPENGD77-reborn>
 
-- **OpenGD77 CPS with support of new features like 80 channel zones:**
-<https://github.com/rogerclarkmelbourne/OpenGD77CPS/releases>
-
-- **OpenGD77Forum:**
+- **Original OpenGD77 community forum (historical):**
 <https://www.opengd77.com/>
+
+Codec binary sections are not included in the source repository; see the
+`README.md` and `BUILD.md` in the repository for build instructions.
 
 
 <div style="page-break-after: always; break-after: page;"></div>
 
 ## Installation
 
-The firmware can be installed onto the following radios
+This GD-77-only build can be installed onto:
 
 - Radioddity GD-77 (also known as TYT MD-760)
-- Radioddity GD-77S
-- Baofeng DM-1801 (also known as Baofeng DM-860)
-- Baofeng RD-5R (also known as Baofeng DM-5R Tier 2)
+
+GD-77S, DM-1801/DM-860 and RD-5R builds are not produced by this tree.
 
 The firmware can easy be loaded using the [CPS software](#cps-software), or by using the firmware update tool provided by Radioddity or Baofeng, with their official firmware update packages. This can be downloaded from Radioddity’s website [radioddity.com](https://radioddity.com/) (*see Radioddity’s documentation on how to use their firmware update tool)*
 
@@ -1466,11 +1476,113 @@ See also the section in about controlling power.
 
 <div style="page-break-after: always; break-after: page;"></div>
 
+### SMS (DMR text messages)
+
+The **SMS** entry in the main menu provides cleartext DMR text messaging.
+The radio must be in **DMR** mode with a valid own DMR ID. Sending uses the
+currently selected **Private Call** destination (set a PC destination before
+sending).
+
+- **Send SMS**: compose a message (up to 64 ASCII characters) and press
+  **Green** to send. The message is saved in **Sent**.
+- **Inbox**: received messages are stored in SPI flash (newest first). Press
+  **Green** to open a message, **#** to delete it, and **Red** to go back.
+  Incoming messages raise a notification with the SMS melody.
+- **Sent**: same list/view controls as **Inbox**. In an open sent message,
+  long-press **6** to resend it.
+- **Quick Text**: ten editable templates (title up to 16 characters). Press
+  **Green** on a template to prefill **Send SMS**, **0** for a new template,
+  **#** to delete, and long-press **3** to edit.
+- **SMS Options**:
+  - **Wait for ACK** (On/Off): wait for a link-layer acknowledgement after
+    sending a private message.
+  - **In filter** (None/PC): when set to **PC**, only private (non-group)
+    incoming messages are accepted.
+
+Incoming encrypted PDUs are ignored. Up to 32 messages (inbox and sent
+combined) are kept in the ring buffer; older messages are overwritten when the
+ring wraps.
+
+<div style="page-break-after: always; break-after: page;"></div>
+
+### APRS (FM packet, no GPS)
+
+The **APRS** entry in the main menu adds Bell 202 AFSK APRS on **analog FM**
+channels. There is no GPS and no CPS/codeplug APRS field: the radio uses a
+fixed position entered in the APRS settings. Tune an analog FM VFO or channel
+to the APRS frequency you want to use (for example 144.800 MHz simplex in
+Europe) before sending or receiving. APRS does not retune the radio and does
+not connect to APRS-IS, an iGate, or a digipeater.
+
+- **APRS settings**:
+  - **Callsign**: 3 to 6 uppercase letters/digits (no SSID here). If left
+    empty on first start, the codeplug radio name is used when it is a valid
+    APRS callsign.
+  - **SSID**: 0 to 15 (default 7).
+  - **Latitude / Longitude**: fixed position. Enter digits only for
+    `DDMM.mmN` / `DDDMM.mmE`; press **#** to toggle N/S or E/W, **Left** to
+    delete a digit, long **Left** to clear, **Green** to save. Position is
+    stored in the non-volatile settings.
+  - **Comment**: up to 32 printable ASCII characters for the beacon.
+  - **Path**: `DIRECT`, `WIDE1-1`, `WIDE1-1,WIDE2-1` (shown as `W1-1,W2-1`
+    on the 21-column screen; default) or `WIDE2-1`.
+  - **Auto beacon**: Off/On, with **Interval** 1 to 60 minutes (default 10).
+  - **Baud**: 1200 (Bell 202, 1200/2200 Hz) or 300 (1600/1800 Hz). Receive
+    decoding is 1200 baud only.
+  - **Background RX**: when On, keep decoding APRS while on other screens
+    (except while transmitting or in DMR mode). It is also enabled while the
+    Monitor, Inbox, message view and Sent screens are open, even when
+    Background RX is Off.
+  - **Auto ACK**: when On, automatically transmit `ack<id>` for received
+    APRS messages that carry a `{id` message number (default On).
+- **Send beacon**: transmits the fixed position with primary symbol `>` and
+  the comment. The radio must be in analog FM mode on a transmit-capable
+  channel, with a valid callsign and position. Press **Green** to send, **Red**
+  to go back.
+- **Send message**: three stages — peer callsign (letters/digits), peer SSID
+  (0–15), then message text (up to 64 printable ASCII characters). Multi-tap
+  keypad entry (press a number key repeatedly, then wait briefly) is used for
+  letters. Press **Green** at each stage; the last **Green** sends the APRS
+  message (with `{NN` message number) and stores it in **Sent**. The
+  transmitter is keyed only for the packet, and the sent message status changes
+  to **ACK** when the peer's acknowledgement is decoded.
+- **Inbox / Sent**: messages are stored in SPI flash (32-message ring shared
+  by Inbox and Sent, newest first), separately from SMS. **Green** opens a
+  message (marks it read); in a received message **Green** opens a reply
+  prefilled with the peer callsign/SSID; **#** deletes it; **Red** goes back.
+  Incoming APRS messages trigger a notification with the private-call melody
+  on the VFO/channel screens. A received message is shown only if the
+  addressee matches the configured callsign and SSID.
+- **Monitor**: decodes and displays the last eight received APRS frames as
+  TNC2 text lines; **Up**/**Down** scroll through them, **#** clears the
+  history, **Red** goes back. Decoded fixed positions are shown as
+  coordinates under the frame text. Both uncompressed and compressed APRS
+  positions are parsed, and third-party (iGate) frames are unwrapped for
+  monitor/message handling. Before the first frame, the screen shows live
+  receiver diagnostics: I2S block callbacks (`cb`), audio peak (`pk`), the
+  last slot 0/slot 1 peaks (`s0`, `s1`), slicer bits (`bt`), HDLC flags
+  (`fl`), CRC errors (`ce`), valid frames (`ok`) and I2S re-arm failures
+  (`rf`). Press **\*** on the diagnostics screen to cycle through the
+  SAI/DMA register page (`rcsr`, `rcr3`, `rfr`, `erq`, `csr`, `cit`), the
+  HR-C6000 register page (`22`, `2F`, `32`, `33`, `36`, `E0`, `E2`, `10`,
+  `26`, `34`, `E4`, `06`), the DMA error/status page (`mux`, `hrs`, `cr`,
+  `err`, `es`, `att`, `nb`, `s6`, `s7`) and back to the counters page.
+
+The 1200 baud receiver uses the HR-C6000 FM receive path captured over I2S
+(de-emphasis/filter enabled, 9-sample squared-energy quadrature correlators,
+ten tone-twist slicers, centre-of-bit DPLL, NRZI, HDLC, CRC-16/X.25) and
+pauses automatically for beeps, voice prompts, normal transmission and DMR
+mode, then resumes. Transmit uses the AT1846S tone generator switched by the
+FTM1 bit-rate timer; the 300 baud setting only affects transmission.
+
+<div style="page-break-after: always; break-after: page;"></div>
+
 ### Credits Screen
 
 ![credits screen](media/credits.png)
 
-Details of the creators of firmware.
+Details of the creators of firmware and the OPENGD77-reborn maintainer
+(Vasilis "Slayingripper" Ieropoulos).
 
 If other developers contribute to the development effort they will be added to this screen, and the addition details will be viewed by pressing the **Down** arrow to scroll the text.
 
@@ -1759,10 +1871,11 @@ Finally save your codeplug to your computer before writing the code plug to the 
 
 #### New Driver Installation<!-- linebreak -->
 
-The CPS installer now also installs the comm port driver, however the comm port driver can be installed manually by downloading the files from
-<https://github.com/rogerclarkmelbourne/OpenGD77/tree/master/OpenGD77CommDriver>
-
-To install the driver, download and unzip the zip file, and run the .bat file
+For firmware updates use the Python DFU loader (or the GD-77 firmware loader
+tool). Driver packages and legacy Windows utilities are not bundled with this
+repository. On Linux the rules in `Linux/etc/udev/rules.d/` provide access to the
+radio's DFU USB device; on Windows install the CP210x/DFU drivers supplied by
+the radio vendor.
 
 Once the driver is installed, the Windows device manager should show the “**OpenGD77**” in the “*ports*” section of the Windows device manager
 

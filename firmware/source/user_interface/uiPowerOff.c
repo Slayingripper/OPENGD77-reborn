@@ -47,11 +47,7 @@ static void updateScreen(void)
 
 static void handleEvent(uiEvent_t *ev)
 {
-#if defined(PLATFORM_RD5R)
-	if (batteryVoltage > CUTOFF_VOLTAGE_LOWER_HYST)
-#else
 	if ((GPIO_PinRead(GPIO_Power_Switch, Pin_Power_Switch) == 0) && (batteryVoltage > CUTOFF_VOLTAGE_LOWER_HYST))
-#endif
 	{
 		// I think this is to handle if the power button is turned back on during shutdown
 		menuSystemPopPreviousMenu();

@@ -28,6 +28,7 @@
 #include "hotspot/uiHotspot.h"
 #include "user_interface/uiUtilities.h"
 #include "functions/voicePrompts.h"
+#include "functions/dmrSms.h"
 #include "interfaces/gpio.h"
 #include "interfaces/interrupts.h"
 
@@ -261,6 +262,7 @@ static inline void HRC6000RxInterruptHandler(void);
 static inline void HRC6000TxInterruptHandler(void);
 static void HRC6000TransitionToTx(void);
 static void triggerQSOdataDisplay(void);
+static void hrc6000DataAckStart(const uint8_t hdr12[12]);
 
 enum RXSyncClass { SYNC_CLASS_HEADER = 0, SYNC_CLASS_VOICE = 1, SYNC_CLASS_DATA = 2, SYNC_CLASS_RC = 3};
 enum RXSyncType { MS_SYNC =0 , BS_SYNC =1 , TDMA1_SYNC = 2 , TDMA2_SYNC =3};
@@ -684,8 +686,9 @@ inline static void HRC6000SysReceivedDataInt(void)
 
 	// Note only detect terminator frames in Active mode, because in passive we can see our own terminators echoed back which can be a problem
 
-	if ((rxSyncClass == SYNC_CLASS_DATA) && (rxDataType == 2))        //Terminator with LC
+	if (rxCRCisValid && (rxSyncClass == SYNC_CLASS_DATA) && (rxDataType == 2))        //Terminator with LC
 	{
+		dmrSmsIsrCallEnd();
 		if ((trxDMRModeRx == DMR_MODE_DMO) && callAcceptFilter())
 		{
 			slot_state = DMR_STATE_RX_END;
@@ -707,6 +710,30 @@ inline static void HRC6000SysReceivedDataInt(void)
 		}
 	}
 
+
+	// CRC-valid data bursts for DMR SMS (data header 6, rate 1/2 7, rate 3/4 8).
+	if ((trxTransmissionEnabled == false) && (slot_state != DMR_STATE_TX_ACK_1) &&
+			(slot_state != DMR_STATE_TX_ACK_2) && (settingsUsbMode != USB_MODE_HOTSPOT) &&
+			(rxSyncClass == SYNC_CLASS_DATA) && rxCRCisValid &&
+			((rxDataType == DMR_SMS_DT_DATA_HEADER) || (rxDataType == DMR_SMS_DT_RATE12_DATA) ||
+					(rxDataType == DMR_SMS_DT_RATE34_DATA)))
+	{
+		uint8_t dataBurst[18];
+		uint8_t burstLen = (rxDataType == DMR_SMS_DT_RATE34_DATA) ? 18U : 12U;
+
+		SPI0ReadPageRegBytAarray(0x02, 0x00, dataBurst, burstLen);
+		dmrSmsIsrBurst(rxDataType, dataBurst);
+
+		uint8_t ackHdr[12];
+		if (dmrSmsIsrAckTake(ackHdr) && (slot_state < DMR_STATE_TX_START_1) &&
+				(trxDMRModeRx == DMR_MODE_DMO) && (currentChannelData != NULL) &&
+				((currentChannelData->flag4 & 0x04U) == 0U) &&
+				((nonVolatileSettings.txFreqLimited == BAND_LIMITS_NONE) ||
+						trxCheckFrequencyInAmateurBand(currentChannelData->txFreq)))
+		{
+			hrc6000DataAckStart(ackHdr);
+		}
+	}
 
 	if ((slot_state != 0) && (skip_count > 0) && (rxSyncClass != SYNC_CLASS_DATA) && ((rxDataType & 0x07) == 0x01))
 	{
@@ -839,7 +866,7 @@ inline static void HRC6000SysInterruptHandler(void)
 		SPI0ReadPageRegByte(0x04, 0x51, &reg_0x51);
 		bool rxCRCStatus = (((reg_0x51 >> 2) & 0x01) == 0);// CRC is OK if its 0
 
-		if (rxCRCStatus && ((LCBuf[0] == TG_CALL_FLAG) || (LCBuf[0] == PC_CALL_FLAG) || ((LCBuf[0] >= FLCO_TALKER_ALIAS_HEADER) && (LCBuf[0] <= FLCO_GPS_INFO))) &&
+		if (rxCRCStatus && ((LCBuf[0] == TG_CALL_FLAG) || (LCBuf[0] == PC_CALL_FLAG) || ((LCBuf[0] >= FLCO_TALKER_ALIAS_HEADER) && (LCBuf[0] <= FLCO_TALKER_ALIAS_BLOCK3))) &&
 			(memcmp((uint8_t *)previousLCBuf, LCBuf, 12) != 0))
 		{
 
@@ -1035,9 +1062,29 @@ inline static void HRC6000TimeslotInterruptHandler(void)
 
 		case DMR_STATE_TX_START_1: // Start TX (second step)
 			LEDs_PinWrite(GPIO_LEDred, Pin_LEDred, 1);// for repeater wakeup
-			setupPcOrTGHeader();
-			SPI0WritePageRegByte(0x04, 0x41, 0x80);    //Transmit during next Timeslot
-			SPI0WritePageRegByte(0x04, 0x50, 0x10);    //Set Data Type to 0001 (Voice LC Header), Data, LCSS=00
+			if (dmrSmsIsrTxActive())
+			{
+				uint8_t dataType;
+				uint8_t payload[12];
+				if (dmrSmsIsrTxNext(&dataType, payload))
+				{
+					SPI0WritePageRegByteArray(0x02, 0x00, payload, 12);
+					SPI0WritePageRegByte(0x04, 0x41, 0x80);
+					SPI0WritePageRegByte(0x04, 0x50, dataType);
+				}
+				else
+				{
+					setupPcOrTGHeader();
+					SPI0WritePageRegByte(0x04, 0x41, 0x80);
+					SPI0WritePageRegByte(0x04, 0x50, 0x10);
+				}
+			}
+			else
+			{
+				setupPcOrTGHeader();
+				SPI0WritePageRegByte(0x04, 0x41, 0x80);    //Transmit during next Timeslot
+				SPI0WritePageRegByte(0x04, 0x50, 0x10);    //Set Data Type to 0001 (Voice LC Header), Data, LCSS=00
+			}
 			trxIsTransmitting = true;
 			slot_state = DMR_STATE_TX_START_2;
 			break;
@@ -1049,7 +1096,24 @@ inline static void HRC6000TimeslotInterruptHandler(void)
 
 		case DMR_STATE_TX_START_3: // Start TX (fourth step)
 			SPI0WritePageRegByte(0x04, 0x41, 0x80);     //Transmit during Next Timeslot
-			SPI0WritePageRegByte(0x04, 0x50, 0x10);     //Set Data Type to 0001 (Voice LC Header), Data, LCSS=00
+			if (dmrSmsIsrTxActive())
+			{
+				uint8_t dataType;
+				uint8_t payload[12];
+				if (dmrSmsIsrTxNext(&dataType, payload))
+				{
+					SPI0WritePageRegByteArray(0x02, 0x00, payload, 12);
+					SPI0WritePageRegByte(0x04, 0x50, dataType);
+				}
+				else
+				{
+					SPI0WritePageRegByte(0x04, 0x50, 0x10);
+				}
+			}
+			else
+			{
+				SPI0WritePageRegByte(0x04, 0x50, 0x10);     //Set Data Type to 0001 (Voice LC Header), Data, LCSS=00
+			}
 			slot_state = DMR_STATE_TX_START_4;
 			break;
 
@@ -1068,7 +1132,24 @@ inline static void HRC6000TimeslotInterruptHandler(void)
 
 		case DMR_STATE_TX_START_5: // Start TX (sixth step)
 			SPI0WritePageRegByte(0x04, 0x41, 0x80);   //Transmit during next Timeslot
-			SPI0WritePageRegByte(0x04, 0x50, 0x10);   //Set Data Type to 0001 (Voice LC Header), Data, LCSS=00
+			if (dmrSmsIsrTxActive())
+			{
+				uint8_t dataType;
+				uint8_t payload[12];
+				if (dmrSmsIsrTxNext(&dataType, payload))
+				{
+					SPI0WritePageRegByteArray(0x02, 0x00, payload, 12);
+					SPI0WritePageRegByte(0x04, 0x50, dataType);
+				}
+				else
+				{
+					SPI0WritePageRegByte(0x04, 0x50, 0x10);
+				}
+			}
+			else
+			{
+				SPI0WritePageRegByte(0x04, 0x50, 0x10);   //Set Data Type to 0001 (Voice LC Header), Data, LCSS=00
+			}
 			tx_sequence = 0;
 			TAPhase = 0;
 			slot_state = DMR_STATE_TX_1;
@@ -1088,6 +1169,24 @@ inline static void HRC6000TimeslotInterruptHandler(void)
 			break;
 
 		case DMR_STATE_TX_2: // Ongoing TX (active timeslot)
+			if (dmrSmsIsrTxActive())
+			{
+				uint8_t dataType;
+				uint8_t payload[12];
+				if (dmrSmsIsrTxNext(&dataType, payload))
+				{
+					SPI0WritePageRegByteArray(0x02, 0x00, payload, 12);
+					SPI0WritePageRegByte(0x04, 0x41, 0x80); // transmit during next timeslot
+					SPI0WritePageRegByte(0x04, 0x50, dataType);
+					slot_state = DMR_STATE_TX_1;
+					break;
+				}
+				// All data bursts sent: no terminator needed for a data call.
+				trxTransmissionEnabled = false;
+				SPI0WritePageRegByte(0x04, 0x41, 0x00);
+				slot_state = DMR_STATE_TX_END_2;
+				break;
+			}
 			if (trxTransmissionEnabled)
 			{
 				if (settingsUsbMode != USB_MODE_HOTSPOT)
@@ -1182,6 +1281,16 @@ inline static void HRC6000TimeslotInterruptHandler(void)
 				slot_state = DMR_STATE_TX_END_3_DMO;
 			}
 #endif
+			break;
+
+		case DMR_STATE_TX_ACK_1: // SMS acknowledgement burst in this timeslot
+			SPI0WritePageRegByte(0x04, 0x41, 0x00);
+			slot_state = DMR_STATE_TX_ACK_2;
+			break;
+
+		case DMR_STATE_TX_ACK_2: // acknowledgement sent: back to receive
+			init_digital_DMR_RX();
+			slot_state = DMR_STATE_TX_END_3_DMO;
 			break;
 
 		case DMR_STATE_TX_END_3_DMO:
@@ -1286,6 +1395,71 @@ void HRC6000TxInterruptHandler(void)
 	trxActivateTx();
 }
 
+
+static bool fmRxCaptureActive = false;
+static uint8_t fmSaved10, fmSaved34, fmSaved36, fmSaved60, fmSavedE0, fmSavedE2, fmSaved26, fmSaved81, fmSaved85;
+
+void HRC6000StartFMRxCapture(void)
+{
+	volatile uint8_t v;
+
+	if (fmRxCaptureActive)
+	{
+		return;
+	}
+	// Save the registers the FM audio path changes so DMR can be restored.
+	fmSaved10 = 0x6E; fmSaved34 = 0xF0; fmSaved36 = 0x00;
+	fmSaved60 = 0x00; fmSavedE0 = 0x8B; fmSavedE2 = 0x06; fmSaved26 = 0x7D;
+	fmSaved81 = 0x19; fmSaved85 = 0x00;
+	if (SPI0ReadPageRegByte(0x04, 0x10, &v) == 0) fmSaved10 = v;
+	if (SPI0ReadPageRegByte(0x04, 0x34, &v) == 0) fmSaved34 = v;
+	if (SPI0ReadPageRegByte(0x04, 0x36, &v) == 0) fmSaved36 = v;
+	if (SPI0ReadPageRegByte(0x04, 0x60, &v) == 0) fmSaved60 = v;
+	if (SPI0ReadPageRegByte(0x04, 0xE0, &v) == 0) fmSavedE0 = v;
+	if (SPI0ReadPageRegByte(0x04, 0xE2, &v) == 0) fmSavedE2 = v;
+	if (SPI0ReadPageRegByte(0x04, 0x26, &v) == 0) fmSaved26 = v;
+	if (SPI0ReadPageRegByte(0x04, 0x81, &v) == 0) fmSaved81 = v;
+	if (SPI0ReadPageRegByte(0x04, 0x85, &v) == 0) fmSaved85 = v;
+
+	// In analog mode the HR-C6000 was reset by trxUpdateC6000Calibration(),
+	// leaving the vocoder port without I2S clocks.  Re-enable it as I2S
+	// master at 8 kHz (512 kHz bit clock, 8 kHz frame clock) just like the
+	// DMR TX path does before reading PCM from I2S RX.
+	SPI0WritePageRegByte(0x04, 0x2F, 0x0B); // I2S bit clock = codec/24 (512 kHz)
+	SPI0WritePageRegByte(0x04, 0x32, 0x02); // I2S frame clock high
+	SPI0WritePageRegByte(0x04, 0x33, 0xFF); // I2S frame clock low (8 kHz)
+	SPI0WritePageRegByte(0x04, 0x22, 0x86); // start vocoder/I2S mode, HR-C6000 master
+	SPI0WritePageRegByte(0x04, 0x60, 0x00); // FM TX off, receive path on
+	SPI0WritePageRegByte(0x04, 0xE0, 0x99); // mic off, LINEOUT1+LINEOUT2, codec/I2S active
+	SPI0WritePageRegByte(0x04, 0xE2, (uint8_t)(fmSavedE2 | 0x02)); // DAC to line out enabled
+	SPI0WritePageRegByte(0x04, 0x10, 0x80); // HR-C6000 FM mode
+	SPI0WritePageRegByte(0x04, 0x34, 0x3C); // 3 kHz audio filter, de-emphasis
+	SPI0WritePageRegByte(0x04, 0x81, 0x19); // FM interrupt mask (DMR voice/data masked)
+	SPI0WritePageRegByte(0x04, 0x85, 0x00); // TX-start sub-status mask
+	SPI0WritePageRegByte(0x04, 0x26, 0xFD); // enable FM receive
+	SPI0WritePageRegByte(0x04, 0x36, 0x02); // FM audio feed-through on (also gates FM audio onto I2S)
+	SPI0WritePageRegByte(0x04, 0x83, 0xFF); // clear stale interrupts
+	fmRxCaptureActive = true;
+}
+
+void HRC6000StopFMRxCapture(void)
+{
+	if (fmRxCaptureActive == false)
+	{
+		return;
+	}
+	SPI0WritePageRegByte(0x04, 0x36, fmSaved36);
+	SPI0WritePageRegByte(0x04, 0x10, fmSaved10);
+	SPI0WritePageRegByte(0x04, 0x34, fmSaved34);
+	SPI0WritePageRegByte(0x04, 0x60, fmSaved60);
+	SPI0WritePageRegByte(0x04, 0xE0, fmSavedE0);
+	SPI0WritePageRegByte(0x04, 0xE2, fmSavedE2);
+	SPI0WritePageRegByte(0x04, 0x26, fmSaved26);
+	SPI0WritePageRegByte(0x04, 0x81, fmSaved81);
+	SPI0WritePageRegByte(0x04, 0x85, fmSaved85);
+	SPI0WritePageRegByte(0x04, 0x83, 0xFF);
+	fmRxCaptureActive = false;
+}
 
 void init_HR_C6000_interrupts(void)
 {
@@ -1669,6 +1843,27 @@ void tick_HR_C6000(void)
 
 // RC. I had to use accessor functions for the isWaking flag
 // because the compiler seems to have problems with volatile vars as externs used by other parts of the firmware (the Tx Screen)
+static void hrc6000DataAckStart(const uint8_t hdr12[12])
+{
+	disableAudioAmp(AUDIO_AMP_MODE_RF);
+	trxSetTX();
+	trxTransmissionEnabled = false;
+	SPI0WritePageRegByteArray(0x02, 0x00, hdr12, 12);
+	SPI0WritePageRegByte(0x04, 0x50, 0x60); // Data Header, Data, LCSS = 00
+	SPI0WritePageRegByte(0x04, 0x41, 0x80); // transmit during next timeslot
+	slot_state = DMR_STATE_TX_ACK_1;
+}
+
+void HRC6000ForceDMRIdleForTx(void)
+{
+	NVIC_DisableIRQ(PORTC_IRQn);
+	slot_state = DMR_STATE_IDLE;
+	trxIsTransmitting = false;
+	isWaking = WAKING_MODE_NONE;
+	tick_cnt = 0;
+	NVIC_EnableIRQ(PORTC_IRQn);
+}
+
 void clearIsWakingState(void)
 {
 	isWaking = WAKING_MODE_NONE;

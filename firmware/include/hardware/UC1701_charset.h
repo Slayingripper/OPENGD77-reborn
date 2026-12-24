@@ -134,7 +134,6 @@ struct
 
 #if ! defined(CHAR_CONSTANTS_ONLY)
 
-#if ! defined(PLATFORM_GD77S)
 
 const uint8_t font_6x8[] = {
    0x00, 0x00, // Ignored.
@@ -2093,7 +2092,6 @@ const uint8_t font_AtariST_8x16[] = {
 };
 */
 
-#endif // ! PLATFORM_GD77S
 
 #endif // ! CHAR_CONSTANT_ONLY
 

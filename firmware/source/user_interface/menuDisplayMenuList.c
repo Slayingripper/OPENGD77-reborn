@@ -66,6 +66,12 @@ static void updateScreen(bool isFirstRun)
 		case MENU_CONTACTS_MENU:
 			mName = currentLanguage->contacts;
 			break;
+		case MENU_SMS_MENU:
+			mName = currentLanguage->sms;
+			break;
+		case MENU_APRS_MENU:
+			mName = currentLanguage->aprs;
+			break;
 	}
 
 	menuDisplayTitle(mName);

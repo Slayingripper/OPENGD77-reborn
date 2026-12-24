@@ -43,7 +43,6 @@ enum KEY_STATE
 
 volatile bool keypadLocked = false;
 
-#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S)
 
 static const uint32_t keyMap[] = {
 		KEY_1, KEY_2, KEY_3, KEY_GREEN, KEY_RIGHT,
@@ -52,30 +51,6 @@ static const uint32_t keyMap[] = {
 		KEY_STAR, KEY_0, KEY_HASH, KEY_RED, (uint32_t)NULL
 };
 
-#elif defined(PLATFORM_DM1801)
-
-static const uint32_t keyMap[] = {
-		KEY_1, KEY_2, KEY_3, KEY_GREEN, KEY_A_B,
-		KEY_4, KEY_5, KEY_6, KEY_UP, KEY_VFO_MR,
-		KEY_7, KEY_8, KEY_9, KEY_DOWN, KEY_RIGHT,
-		KEY_STAR, KEY_0, KEY_HASH, KEY_RED, KEY_LEFT
-};
-
-#elif defined(PLATFORM_RD5R)
-
-static const uint32_t keyMap[] = {
-		// MENU as KEY_GREEN
-		// EXIT as KEY_RED
-		// A/B  as KEY_RIGHT
-		// BAND as KEY_LEFT
-
-		KEY_1, KEY_4, KEY_7, KEY_GREEN, KEY_VFO_MR,
-		KEY_2, KEY_5, KEY_8, KEY_UP, KEY_RIGHT,
-		KEY_3, KEY_6, KEY_9, KEY_DOWN, KEY_LEFT,
-		KEY_STAR, KEY_0, KEY_HASH, KEY_RED, (uint32_t)NULL
-};
-
-#endif
 
 
 
@@ -134,18 +109,13 @@ bool keyboardKeyIsDTMFKey(char key)
 
 static inline uint8_t keyboardReadCol(void)
 {
-#if defined(PLATFORM_GD77S)
-	return 0;
-#else
 	return ~((GPIOB->PDIR)>>19) & 0x1f;
-#endif
 }
 
 uint32_t keyboardRead(void)
 {
 	uint32_t result = 0;
 
-#if ! defined(PLATFORM_GD77S)
 	for (int col = 3; col >= 0; col--)
 	{
 		GPIO_PinInit(GPIOC, col, &pin_config_output);
@@ -158,7 +128,6 @@ uint32_t keyboardRead(void)
 		GPIO_PinWrite(GPIOC, col, 1);
 		GPIO_PinInit(GPIOC, col, &pin_config_input);
 	}
-#endif // ! PLATFORM_GD77S
 
     return result;
 }

@@ -3,7 +3,7 @@
 ## mkdir build && cd build && make -f ../Makefile -j8
 ##
 ## if needed, you can specify some options like this:
-## make -f ../Makefile -j8 RADIO=GD77s VERBOSE=1
+## make -f ../Makefile -j8 RADIO=GD77 VERBOSE=1
 ##
 
 ifndef RADIO
@@ -11,24 +11,20 @@ ifndef RADIO
 endif
 
 ##
-## Selection of MCU platform and baseband
+## This firmware is built for the Radioddity GD-77 only.
 ##
-ifeq ("$(RADIO)","GD77")
-	DEFINES  := -DPLATFORM_GD77
-	BIN2SGL_OPT  :=
-	SGL_FILE  := OpenGD77.sgl
-else ifeq ("$(RADIO)","GD77s")
-	DEFINES  := -DPLATFORM_GD77S
-	BIN2SGL_OPT  := -m GD-77S
-	SGL_FILE  := OpenGD77S.sgl
-else ifeq ("$(RADIO)","DM1801")
-	DEFINES  := -DPLATFORM_DM1801
-	BIN2SGL_OPT  := -m DM-1801
-	SGL_FILE  := OpenDM1801.sgl
-else ifeq ("$(RADIO)","RD5R")
-	DEFINES  := -DPLATFORM_RD5R
-	BIN2SGL_OPT  := -m RD-5R
-	SGL_FILE  := OpenDM5R.sgl
+ifneq ("$(RADIO)","GD77")
+$(error Only RADIO=GD77 is supported by this firmware build)
+endif
+
+DEFINES  := -DPLATFORM_GD77
+BIN2SGL_OPT  :=
+SGL_FILE  := OpenGD77.sgl
+
+ifeq ($(shell uname -s),Darwin)
+	BIN2SGL_TOOL := ../tools/bin2sgl.Darwin
+else
+	BIN2SGL_TOOL := ../tools/bin2sgl.Linux
 endif
 
 ##
@@ -204,6 +200,7 @@ BUILD_DIR ?= ./bin
 ## Replaces both "foo.cpp"-->"foo.o" and "foo.c"-->"foo.o"
 OBJ := $(addprefix $(BUILD_DIR)/,  $(addsuffix .o, $(basename $(ALL_SRC))))
 OZERO_OBJECTS := $(addprefix $(BUILD_DIR)/,  $(addsuffix .o, $(basename $(OZERO_SOURCES))))
+DEPS := $(OBJ:.o=.d)
 
 CFLAGS   := $(ALL_INC) -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb $(CONFIGS) \
             $(DEFINES) $(EXCEPT) -c
@@ -228,7 +225,9 @@ $(SGL_FILE): firmware.axf
 	$(ECHO) 'Performing post-build steps'
 	$(Q)$(SZ) $(BUILD_DIR)/firmware.axf
 	$(Q)$(CP) -v -O binary $(BUILD_DIR)/firmware.axf $(BUILD_DIR)/firmware.bin
-	$(Q) ../tools/bin2sgl $(BIN2SGL_OPT) $(BUILD_DIR)/firmware.bin
+	$(Q) cp $(BIN2SGL_TOOL) $(BUILD_DIR)/bin2sgl
+	$(Q) chmod +x $(BUILD_DIR)/bin2sgl
+	$(Q) $(BUILD_DIR)/bin2sgl $(BIN2SGL_OPT) -f $(BUILD_DIR)/firmware.bin
 	$(Q) mv $(BUILD_DIR)/firmware.sgl $(BUILD_DIR)/$(SGL_FILE)
 #../tools/GD77_FirmwareLoader "firmware.bin" GUI
 # checksum -p MK22FN512xxx12 -d "firmware.bin"
@@ -237,10 +236,10 @@ firmware.axf: $(OBJ) #all-recursive
 	$(ECHO) "[LD ] firmware.axf"
 	$(Q)$(CC) $(LFLAGS) -o $(BUILD_DIR)/firmware.axf $(OBJ) $(LINK_LIBS)
 
-$(OZERO_OBJECTS):
+$(OZERO_OBJECTS): $(BUILD_DIR)/%.o: %.c
 	$(Q)$(MKDIR_P) $(dir $@)
-	$(ECHO) "[CC0] $(@:bin/%.o=%.c)"
-	$(Q)$(CC)  $(DFLAGS) $(CFLAGS) -O0 $(@:bin/%.o=%.c) -o $@
+	$(ECHO) "[CC0] $<"
+	$(Q)$(CC)  $(DFLAGS) $(CFLAGS) -O0 $< -o $@
 
 $(BUILD_DIR)/%.o: %.s
 	$(Q)$(MKDIR_P) $(dir $@)

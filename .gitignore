@@ -1,0 +1,28 @@
+# Firmware build outputs
+firmware/build/
+Debug_*/
+*.o
+*.d
+*.axf
+*.elf
+*.map
+*.sgl
+
+# Proprietary codec sections extracted from the official firmware (see BUILD.md)
+firmware/linkerdata/codec_bin_section_*.bin
+
+# Python cache / virtualenvs / test outputs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.png.tmp
+gd77_simulator_*.png
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vs/
+*.user

@@ -18,11 +18,10 @@
 #ifndef _OPENGD77_UILOCALISATION_H_
 #define _OPENGD77_UILOCALISATION_H_
 
-#if defined(LANGUAGE_BUILD_JAPANESE)
-#define NUM_LANGUAGES 2
-#else
-#define NUM_LANGUAGES 15
-#endif
+#include <stddef.h>
+
+/* GD-77 build is English-only to keep flash usage down. */
+#define NUM_LANGUAGES 1
 
 #define LANGUAGE_TEXTS_LENGTH 17
 
@@ -203,31 +202,76 @@ typedef struct
    const char *buttons;
    const char *leds;
    const char *scan_dwell_time;
+
+   /* SMS / DMR messaging */
+   const char *sms;
+   const char *send_sms;
+   const char *inbox;
+   const char *quick_text;
+   const char *sent;
+   const char *sms_options;
+   const char *wait_ack;
+   const char *in_filter;
+   const char *sms_dmr_only;
+   const char *sms_select_pc;
+   const char *sms_busy;
+   const char *sms_empty;
+   const char *sms_too_long;
+   const char *sms_ascii_only;
+   const char *sms_sending;
+   const char *sms_sent;
+   const char *sms_wait_ack;
+   const char *sms_no_ack;
+   const char *sms_deleted;
+   const char *sms_to;
+   const char *sms_message;
+   const char *sms_title;
+   const char *sms_new;
+   const char *sms_edit;
+   const char *sms_use;
+   const char *sms_resend;
+   const char *sms_full;
+   const char *sms_no_id;
+   const char *sms_no_repeater;
+
+   /* FM APRS */
+   const char *aprs;
+   const char *aprs_send_beacon;
+   const char *aprs_send_msg;
+   const char *aprs_monitor;
+   const char *aprs_settings;
+   const char *aprs_callsign;
+   const char *aprs_ssid;
+   const char *aprs_latitude;
+   const char *aprs_longitude;
+   const char *aprs_comment;
+   const char *aprs_path;
+   const char *aprs_auto_beacon;
+   const char *aprs_interval;
+   const char *aprs_baud;
+   const char *aprs_bg_rx;
+   const char *aprs_auto_ack;
+   const char *aprs_beacon;
+   const char *aprs_no_call;
+   const char *aprs_no_pos;
+   const char *aprs_not_analog;
+   const char *aprs_bad_dest;
+   const char *aprs_bad_text;
+   const char *aprs_failed;
+   const char *aprs_ack;
+   const char *aprs_rejected;
+   const char *aprs_listening;
+   const char *aprs_paused;
+   const char *aprs_no_frames;
+   const char *aprs_reply;
 } stringsTable_t;
 
 extern const stringsTable_t languages[];
 extern const stringsTable_t *currentLanguage;
 
-enum languageNamesOrder  { 	englishLanguageName = 0,
-#if defined(LANGUAGE_BUILD_JAPANESE)
-							japaneseLanguageName,
-#else
-							catalanLanguageName,
-							danishLanguageName,
-							frenchLanguageName,
-							deutschGermanLanguageName,
-							italianLanguageName,
-							portuguesLanguageName,
-							spanishLanguageName,
-							suomiFinnishLanguageName,
-							polishLanguageName,
-							turkishLanguageName,
-							czechLanguageName,
-							nederlandsDutchLanguageName,
-							slovenianLanguageName,
-							portuguesBrazilLanguageName
-#endif
-};
+#define LANGUAGE_STRING_OFFSET(field) ((int)(offsetof(stringsTable_t, field) / sizeof(const char *)))
+
+enum languageNamesOrder  { 	englishLanguageName = 0 };
 
 extern const int LANGUAGE_DISPLAY_ORDER[];
 

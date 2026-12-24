@@ -101,13 +101,11 @@ uint32_t buttonsRead(void)
 {
 	uint32_t result = BUTTON_NONE;
 
-#if ! defined(PLATFORM_RD5R)
 	if (GPIO_PinRead(GPIO_Orange, Pin_Orange) == 0)
 	{
 		result |= BUTTON_ORANGE;
 		checkMButtonState(&result, MBUTTON_ORANGE, BUTTON_ORANGE);
 	}
-#endif // ! PLATFORM_RD5R
 
 	if (GPIO_PinRead(GPIO_PTT, Pin_PTT) == 0)
 	{
@@ -219,9 +217,7 @@ void buttonsCheckButtonsEvent(uint32_t *buttons, int *event, bool keyIsDown)
 			// Clear stored states
 			setMButtonsStateAndClearLong(buttons, MBUTTON_SK1, BUTTON_SK1);
 			setMButtonsStateAndClearLong(buttons, MBUTTON_SK2, BUTTON_SK2);
-#if ! defined(PLATFORM_RD5R)
 			setMButtonsStateAndClearLong(buttons, MBUTTON_ORANGE, BUTTON_ORANGE);
-#endif
 
 			// Won't send a CHANGE event, as the key turns to be a modifier now
 			prevButtonState = *buttons;
@@ -239,9 +235,7 @@ void buttonsCheckButtonsEvent(uint32_t *buttons, int *event, bool keyIsDown)
 					// Clear stored states
 					setMButtonsStateAndClearLong(buttons, MBUTTON_SK1, BUTTON_SK1);
 					setMButtonsStateAndClearLong(buttons, MBUTTON_SK2, BUTTON_SK2);
-#if ! defined(PLATFORM_RD5R)
 					setMButtonsStateAndClearLong(buttons, MBUTTON_ORANGE, BUTTON_ORANGE);
-#endif
 					prevButtonState = *buttons;
 					*event = EVENT_BUTTON_CHANGE;
 					return;
@@ -254,9 +248,7 @@ void buttonsCheckButtonsEvent(uint32_t *buttons, int *event, bool keyIsDown)
 	}
 
 	// Check state for every single button
-#if ! defined(PLATFORM_RD5R)
 	checkMButtons(buttons, MBUTTON_ORANGE, BUTTON_ORANGE, BUTTON_ORANGE_SHORT_UP, BUTTON_ORANGE_LONG_DOWN, BUTTON_ORANGE_EXTRA_LONG_DOWN);
-#endif // ! PLATFORM_RD5R
 	checkMButtons(buttons, MBUTTON_SK1, BUTTON_SK1, BUTTON_SK1_SHORT_UP, BUTTON_SK1_LONG_DOWN, BUTTON_SK1_EXTRA_LONG_DOWN);
 	checkMButtons(buttons, MBUTTON_SK2, BUTTON_SK2, BUTTON_SK2_SHORT_UP, BUTTON_SK2_LONG_DOWN, BUTTON_SK2_EXTRA_LONG_DOWN);
 

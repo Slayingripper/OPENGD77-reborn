@@ -22,11 +22,7 @@
 
 #include "io/display.h"
 #include "hardware/UC1701.h"
-#if defined(LANGUAGE_BUILD_JAPANESE)
-#include "hardware/UC1701_charset_JA.h"
-#else
 #include "hardware/UC1701_charset.h"
-#endif
 #include "functions/settings.h"
 #include "user_interface/uiLocalisation.h"
 #include "utils.h"
@@ -97,7 +93,6 @@ static inline bool checkWritePos(uint8_t * writePos)
 
 int ucPrintCore(int16_t x, int16_t y, const char *szMsg, ucFont_t fontSize, ucTextAlign_t alignment, bool isInverted)
 {
-#if ! defined(PLATFORM_GD77S)
 	int16_t i, sLen;
 	uint8_t *currentCharData;
 	int16_t charWidthPixels;
@@ -113,23 +108,6 @@ int ucPrintCore(int16_t x, int16_t y, const char *szMsg, ucFont_t fontSize, ucTe
 
     switch(fontSize)
     {
-#if defined(PLATFORM_RD5R)
-       	case FONT_SIZE_1:
-    		currentFont = (uint8_t *) font_6x8;
-    		break;
-    	case FONT_SIZE_1_BOLD:
-			currentFont = (uint8_t *) font_6x8_bold;
-    		break;
-    	case FONT_SIZE_2:
-    		currentFont = (uint8_t *) font_8x8;//font_8x8;
-    		break;
-    	case FONT_SIZE_3:
-    		currentFont = (uint8_t *) font_8x8;//font_8x16;
-			break;
-    	case FONT_SIZE_4:
-    		currentFont = (uint8_t *) font_8x16;// font_16x32;
-			break;
-#else
     	case FONT_SIZE_1:
     		currentFont = (uint8_t *) font_6x8;
     		break;
@@ -145,7 +123,6 @@ int ucPrintCore(int16_t x, int16_t y, const char *szMsg, ucFont_t fontSize, ucTe
     	case FONT_SIZE_4:
     		currentFont = (uint8_t *) font_16x32;
 			break;
-#endif
     	default:
     		return -2;// Invalid font selected
     		break;
@@ -265,7 +242,6 @@ int ucPrintCore(int16_t x, int16_t y, const char *szMsg, ucFont_t fontSize, ucTe
 			}
 		}
 	}
-#endif // ! PLATFORM_GD77S
 	return 0;
 }
 
@@ -999,13 +975,8 @@ void ucDrawXBitmap(int16_t x, int16_t y, const uint8_t *bitmap, int16_t w, int16
 
 void ucDrawChoice(ucChoice_t choice, bool clearRegion)
 {
-#if defined(PLATFORM_RD5R)
-	const uint8_t TEXT_Y = 40;
-	const uint8_t FILLRECT_Y = 32;
-#else
 	const uint8_t TEXT_Y = 49;
 	const uint8_t FILLRECT_Y = 48;
-#endif
 	const uint8_t TEXT_L_CENTER_X = 12;
 	const uint8_t TEXT_R_CENTER_X = 115;
 

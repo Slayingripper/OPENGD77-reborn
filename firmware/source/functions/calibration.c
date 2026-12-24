@@ -345,25 +345,11 @@ bool calibrationGetRSSIMeterParams(calibrationRSSIMeter_t *rssiMeterValues)
  */
 bool calibrationCheckAndCopyToCommonLocation(bool forceReload)
 {
-#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S)
 
 const uint32_t VARIANT_CALIBRATION_BASE 				= 0x0008F000;
 const int MARKER_BYTES_LENGTH = 8;
 const uint8_t MARKER_BYTES[] = {0xA0 ,0x0F ,0xC0 ,0x12 ,0xA0 ,0x0F ,0xC0 ,0x12};
 
-#elif defined(PLATFORM_DM1801)
-
-const uint32_t VARIANT_CALIBRATION_BASE 				= 0x0006F000;
-const int MARKER_BYTES_LENGTH = 2;
-const uint8_t MARKER_BYTES[] = {0xA0 ,0x0F};// DM-1801 only seems to consistently have the first 2 bytes the same.
-
-#elif defined(PLATFORM_RD5R)
-
-const uint32_t VARIANT_CALIBRATION_BASE = 0x0008F000;	// Found by marker bytes matching
-const int MARKER_BYTES_LENGTH = 2;
-const uint8_t MARKER_BYTES[] = {0xA0 ,0x0F};// ,0x50 ,0x14 ,0xA0 ,0x0F ,0x50 ,0x14};
-
-#endif
 
 	uint8_t tmp[CALIBRATION_TABLE_LENGTH];
 

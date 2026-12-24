@@ -48,10 +48,6 @@
 #define KEY_LEFT         3
 #define KEY_RIGHT        4
 
-#if defined(PLATFORM_DM1801) || defined(PLATFORM_RD5R)
-#define KEY_VFO_MR       5
-#define KEY_A_B          6
-#endif
 
 #define KEY_GREEN       13
 #define KEY_RED         27

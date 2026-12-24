@@ -103,7 +103,7 @@ def strdumpArray(buf):
 ## List all firmware versions
 ########################################################################
 def listTags(downloadStable, fwLanguage):
-    url = "https://github.com/rogerclarkmelbourne/OpenGD77/releases"
+    url = "https://github.com/Slayingripper/OPENGD77-reborn/releases"
     urlBase = "http://github.com"
     httpPool = urllib3.PoolManager()
     pattern = ""
@@ -127,13 +127,13 @@ def listTags(downloadStable, fwLanguage):
     webContent = str(response.data)
     
     if (outputFormat == SGLFormatOutput.GD_77):
-        patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}([0-9\.]+)/OpenGD77' + choosedLanguage + '\.sgl'
+        patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}([0-9\.]+)/OpenGD77' + choosedLanguage + '\.sgl'
     elif (outputFormat == SGLFormatOutput.GD_77S):
-        patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}([0-9\.]+)/OpenGD77S' + choosedLanguage + '\.sgl'
+        patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}([0-9\.]+)/OpenGD77S' + choosedLanguage + '\.sgl'
     elif (outputFormat == SGLFormatOutput.DM_1801):
-        patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}([0-9\.]+)/OpenDM1801' + choosedLanguage + '\.sgl'
+        patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}([0-9\.]+)/OpenDM1801' + choosedLanguage + '\.sgl'
     elif (outputFormat == SGLFormatOutput.RD_5R):
-        patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}([0-9\.]+)/OpenRD5R' + choosedLanguage + '\.sgl'
+        patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}([0-9\.]+)/OpenRD5R' + choosedLanguage + '\.sgl'
 
     pattern = patternFormat.format("R" if downloadStable == True else "D")
     fwVersionPattern = fwVersionPatternFormat.format("R" if downloadStable == True else "D")
@@ -157,7 +157,7 @@ def listTags(downloadStable, fwLanguage):
 ## Download the firmware
 ########################################################################
 def downloadFirmware(downloadStable, fwLanguage, fwTag):
-    url = "https://github.com/rogerclarkmelbourne/OpenGD77/releases"
+    url = "https://github.com/Slayingripper/OPENGD77-reborn/releases"
     urlBase = "http://github.com"
     httpPool = urllib3.PoolManager()
     pattern = ""
@@ -180,22 +180,22 @@ def downloadFirmware(downloadStable, fwLanguage, fwTag):
 
     if (fwTag == ""):
         if (outputFormat == SGLFormatOutput.GD_77):
-            patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}([0-9\.]+)/OpenGD77' + choosedLanguage + '\.sgl'
+            patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}([0-9\.]+)/OpenGD77' + choosedLanguage + '\.sgl'
         elif (outputFormat == SGLFormatOutput.GD_77S):
-            patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}([0-9\.]+)/OpenGD77S' + choosedLanguage + '\.sgl'
+            patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}([0-9\.]+)/OpenGD77S' + choosedLanguage + '\.sgl'
         elif (outputFormat == SGLFormatOutput.DM_1801):
-            patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}([0-9\.]+)/OpenDM1801' + choosedLanguage + '\.sgl'
+            patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}([0-9\.]+)/OpenDM1801' + choosedLanguage + '\.sgl'
         elif (outputFormat == SGLFormatOutput.RD_5R):
-            patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}([0-9\.]+)/OpenRD5R' + choosedLanguage + '\.sgl'
+            patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}([0-9\.]+)/OpenRD5R' + choosedLanguage + '\.sgl'
     else:
         if (outputFormat == SGLFormatOutput.GD_77):
-            patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}' + fwTag + '/OpenGD77' + choosedLanguage + '\.sgl'
+            patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}' + fwTag + '/OpenGD77' + choosedLanguage + '\.sgl'
         elif (outputFormat == SGLFormatOutput.GD_77S):
-            patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}' + fwTag + '/OpenGD77S' + choosedLanguage + '\.sgl'
+            patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}' + fwTag + '/OpenGD77S' + choosedLanguage + '\.sgl'
         elif (outputFormat == SGLFormatOutput.DM_1801):
-            patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}' + fwTag + '/OpenDM1801' + choosedLanguage + '\.sgl'
+            patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}' + fwTag + '/OpenDM1801' + choosedLanguage + '\.sgl'
         elif (outputFormat == SGLFormatOutput.RD_5R):
-            patternFormat = r'/rogerclarkmelbourne/OpenGD77/releases/download/{}' + fwTag + '/OpenRD5R' + choosedLanguage + '\.sgl'
+            patternFormat = r'/Slayingripper/OPENGD77-reborn/releases/download/{}' + fwTag + '/OpenRD5R' + choosedLanguage + '\.sgl'
             
     pattern = patternFormat.format("R" if downloadStable == True else "D")
     fwVersionPattern = fwVersionPatternFormat.format("R" if downloadStable == True else "D") 

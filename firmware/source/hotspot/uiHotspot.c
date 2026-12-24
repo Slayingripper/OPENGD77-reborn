@@ -445,9 +445,6 @@ menuStatus_t menuHotspotMode(uiEvent_t *ev, bool isFirstRun)
 	else
 	{
 
-#if defined(PLATFORM_GD77S)
-		uiChannelModeHeartBeatActivityForGD77S(ev);
-#endif
 
 		if (ev->hasEvent)
 		{
@@ -742,10 +739,6 @@ static bool handleEvent(uiEvent_t *ev)
 #endif
 
 	if (KEYCHECK_SHORTUP(ev->keys, KEY_RED)
-#if defined(PLATFORM_GD77S)
-			// There is no RED key on the GD-77S, use Orange button to exit the hotspot mode
-			|| ((ev->events & BUTTON_EVENT) && (ev->buttons & BUTTON_ORANGE))
-#endif
 	)
 	{
 		// Do not permit to leave HS in MMDVMHost mode, otherwise that will mess up the communication
@@ -1112,11 +1105,6 @@ static bool getEmbeddedData(volatile const uint8_t *com_requestbuffer)
 			case FLCO_USER_USER:
 				DMREmbeddedData_getLC(&lc);
 				//SEGGER_RTT_printf(0, "Emb User  FID:%d FLCO:%d PF:%d R:%d dstId:%d src:Id:%d options:0x%02x\n",lc.FID,lc.FLCO,lc.PF,lc.R,lc.dstId,lc.srcId,lc.options);
-				//displayDataBytes(hotspotTxLC,9);
-				break;
-
-			case FLCO_GPS_INFO:
-				//SEGGER_RTT_printf(0, "Emb GPS\n");
 				//displayDataBytes(hotspotTxLC,9);
 				break;
 
@@ -1929,28 +1917,7 @@ static uint8_t setMode(volatile const uint8_t* data, uint8_t length)
 	}
 
 	modemState = data[0U];
-#if 0
-	// MMDVMHost seems to send setMode commands longer than 1 byte. This seems wrong according to the spec, so we ignore those.
-	if (data[0U] == STATE_IDLE || (length==1 && data[0U] == STATE_DMR) || data[0U] != STATE_POCSAG)
-	{
-		modemState = data[0U];
-	}
-#endif
 
-#if 0
-	// MMDVHost on the PC seems to send mode DMR when the transmitter should be turned on and IDLE when it should be turned off.
-	switch(modemState)
-	{
-		case STATE_IDLE:
-			//enableTransmission(false);
-			break;
-		case STATE_DMR:
-			//enableTransmission(true);
-			break;
-		default:
-			break;
-	}
-#endif
 
 	if (!mmdvmHostIsConnected)
 	{
@@ -1976,17 +1943,7 @@ static void getVersion(void)
 	count = 4U;
 
 	snprintf(buffer, sizeof(buffer), "%s (Radio:%s, Mode:%s)", HARDWARE,
-#if defined(PLATFORM_GD77)
 			"GD-77"
-#elif defined(PLATFORM_GD77S)
-			"GD-77S"
-#elif defined(PLATFORM_DM1801)
-			"DM-1801"
-#elif defined(PLATFORM_RD5R)
-			"RD-5R"
-#else
-			"Unknown"
-#endif
 			,(nonVolatileSettings.hotspotType == HOTSPOT_TYPE_MMDVM ? "MMDVM" : "BlueDV"));
 
 	for (uint8_t i = 0U; buffer[i] != 0x00U; i++, count++)
@@ -2237,12 +2194,6 @@ static uint8_t handleCWID(volatile const uint8_t *data, uint8_t length)
 	return 0U;
 }
 
-#if 0
-static uint8_t handlePOCSAG(volatile const uint8_t *data, uint8_t length)
-{
-	return 0U;
-}
-#endif
 
 static void handleHotspotRequest(void)
 {
@@ -2385,11 +2336,6 @@ static void handleHotspotRequest(void)
 				sendACK();
 				break;
 
-#if 0  // Serial passthrough (a.k.a Nextion serial port), unhandled
-			case MMDVM_SERIAL:
-				//sendACK();
-				break;
-#endif
 
 			case MMDVM_YSF_DATA:
 				sendNAK(err);

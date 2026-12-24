@@ -229,7 +229,6 @@ void lastheardInitList(void)
 		callsList[i].contact[0] = 0;
 		callsList[i].talkgroup[0] = 0;
 		callsList[i].talkerAlias[0] = 0;
-		callsList[i].locator[0] = 0;
 		callsList[i].time = 0;
 
 		if (i == 0)
@@ -266,116 +265,6 @@ LinkItem_t *lastheardFindInList(uint32_t id)
         item = item->next;
     }
     return NULL;
-}
-
-static uint8_t *coordsToMaidenhead(double longitude, double latitude)
-{
-	static uint8_t maidenhead[15];
-	double l, l2;
-	uint8_t c;
-
-	l = longitude;
-
-	for (uint8_t i = 0; i < 2; i++)
-	{
-		l = l / ((i == 0) ? 20.0 : 10.0) + 9.0;
-		c = (uint8_t) l;
-		maidenhead[0 + i] = c + 'A';
-		l2 = c;
-		l -= l2;
-		l *= 10.0;
-		c = (uint8_t) l;
-		maidenhead[2 + i] = c + '0';
-		l2 = c;
-		l -= l2;
-		l *= 24.0;
-		c = (uint8_t) l;
-		maidenhead[4 + i] = c + 'A';
-
-#if 0
-		if (extended)
-		{
-			l2 = c;
-			l -= l2;
-			l *= 10.0;
-			c = (uint8_t) l;
-			maidenhead[6 + i] = c + '0';
-			l2 = c;
-			l -= l2;
-			l *= 24.0;
-			c = (uint8_t) l;
-			maidenhead[8 + i] = c + (extended ? 'A' : 'a');
-			l2 = c;
-			l -= l2;
-			l *= 10.0;
-			c = (uint8_t) l;
-			maidenhead[10 + i] = c + '0';
-			l2 = c;
-			l -= l2;
-			l *= 24.0;
-			c = (uint8_t) l;
-			maidenhead[12 + i] = c + (extended ? 'A' : 'a');
-		}
-#endif
-
-		l = latitude;
-	}
-
-#if 0
-	maidenhead[extended ? 14 : 6] = '\0';
-#else
-	maidenhead[6] = '\0';
-#endif
-
-	return &maidenhead[0];
-}
-
-static uint8_t *decodeGPSPosition(uint8_t *data)
-{
-#if 0
-	uint8_t errorI = (data[2U] & 0x0E) >> 1U;
-	const char* error;
-	switch (errorI) {
-	case 0U:
-		error = "< 2m";
-		break;
-	case 1U:
-		error = "< 20m";
-		break;
-	case 2U:
-		error = "< 200m";
-		break;
-	case 3U:
-		error = "< 2km";
-		break;
-	case 4U:
-		error = "< 20km";
-		break;
-	case 5U:
-		error = "< 200km";
-		break;
-	case 6U:
-		error = "> 200km";
-		break;
-	default:
-		error = "not known";
-		break;
-	}
-#endif
-
-	int32_t longitudeI = ((data[2U] & 0x01U) << 31) | (data[3U] << 23) | (data[4U] << 15) | (data[5U] << 7);
-	longitudeI >>= 7;
-
-	int32_t latitudeI = (data[6U] << 24) | (data[7U] << 16) | (data[8U] << 8);
-	latitudeI >>= 8;
-
-	float longitude = 360.0F / 33554432.0F;	// 360/2^25 steps
-	float latitude  = 180.0F / 16777216.0F;	// 180/2^24 steps
-
-	longitude *= (float)longitudeI;
-	latitude  *= (float)latitudeI;
-
-	return (coordsToMaidenhead(longitude, latitude));
 }
 
 static uint8_t *decodeTA(uint8_t *TA)
@@ -657,7 +546,6 @@ bool lastHeardListUpdate(uint8_t *dmrDataBuffer, bool forceOnHotspot)
 					memset(item->contact, 0, sizeof(item->contact)); // Clear contact's datas
 					memset(item->talkgroup, 0, sizeof(item->talkgroup));
 					memset(item->talkerAlias, 0, sizeof(item->talkerAlias));
-					memset(item->locator, 0, sizeof(item->locator));
 
 					updateLHItem(item);
 
@@ -766,16 +654,6 @@ bool lastHeardListUpdate(uint8_t *dmrDataBuffer, bool forceOnHotspot)
 							}
 						}
 					}
-				}
-			}
-			else if (blockID == 4) // ID 0x08: GPS
-			{
-				uint8_t *locator = decodeGPSPosition((uint8_t *)(forceOnHotspot ? &dmrDataBuffer[0] : &DMR_frame_buffer[0]));
-
-				if (strncmp((char *)&LinkHead->locator, (char *)locator, 7) != 0)
-				{
-					memcpy(&LinkHead->locator, locator, 7);
-					uiDataGlobal.displayQSOState = QSO_DISPLAY_CALLER_DATA_UPDATE;
 				}
 			}
 		}
@@ -1012,9 +890,7 @@ static void displaySplitOrSpanText(uint8_t y, char *text)
 			else // One line of 21 chars max
 			{
 				ucPrintCentered(y
-#if ! defined(PLATFORM_RD5R)
 						+ 4
-#endif
 						, text, FONT_SIZE_1);
 			}
 		}
@@ -1111,11 +987,7 @@ void uiUtilityDisplayInformation(const char *str, displayInformation_t line, int
 	switch (line)
 	{
 		case DISPLAY_INFO_CONTACT_INVERTED:
-#if defined(PLATFORM_RD5R)
-			ucFillRect(0, DISPLAY_Y_POS_CONTACT + 1, DISPLAY_SIZE_X, MENU_ENTRY_HEIGHT, false);
-#else
 			ucClearRows(2, 4, true);
-#endif
 			inverted = true;
 		case DISPLAY_INFO_CONTACT:
 			ucPrintCore(0, ((yOverride == -1) ? (DISPLAY_Y_POS_CONTACT + V_OFFSET) : yOverride), str, FONT_SIZE_3, TEXT_ALIGN_CENTER, inverted);
@@ -1185,11 +1057,7 @@ void uiUtilityDisplayInformation(const char *str, displayInformation_t line, int
 			break;
 
 		case DISPLAY_INFO_SQUELCH_CLEAR_AREA:
-#if defined(PLATFORM_RD5R)
-			ucFillRect(0, DISPLAY_Y_POS_SQUELCH_BAR, DISPLAY_SIZE_X, 9, true);
-#else
 			ucClearRows(2, 4, false);
-#endif
 			break;
 
 		case DISPLAY_INFO_TX_TIMER:
@@ -1266,18 +1134,7 @@ void uiUtilityRenderQSOData(void)
 					// No contact found in codeplug and DMRIDs, use TA as fallback, if any.
 					if ((strncmp(LinkHead->contact, "ID:", 3) == 0) && (LinkHead->talkerAlias[0] != 0x00))
 					{
-						if (LinkHead->locator[0] != 0)
-						{
-							char bufferTA[37]; // TA + ' [' + Maidenhead + ']' + NULL
-
-							memset(bufferTA, 0, sizeof(bufferTA));
-							snprintf(bufferTA, 37, "%s [%s]", LinkHead->talkerAlias, LinkHead->locator);
-							displayContactTextInfos(bufferTA, sizeof(bufferTA), true);
-						}
-						else
-						{
-							displayContactTextInfos(LinkHead->talkerAlias, sizeof(LinkHead->talkerAlias), !(nonVolatileSettings.splitContact == SPLIT_CONTACT_SINGLE_LINE_ONLY));
-						}
+						displayContactTextInfos(LinkHead->talkerAlias, sizeof(LinkHead->talkerAlias), !(nonVolatileSettings.splitContact == SPLIT_CONTACT_SINGLE_LINE_ONLY));
 					}
 					else
 					{
@@ -1290,18 +1147,7 @@ void uiUtilityRenderQSOData(void)
 					// Talker Alias have the priority here
 					if (LinkHead->talkerAlias[0] != 0x00)
 					{
-						if (LinkHead->locator[0] != 0)
-						{
-							char bufferTA[37]; // TA + ' [' + Maidenhead + ']' + NULL
-
-							memset(bufferTA, 0, sizeof(bufferTA));
-							snprintf(bufferTA, 37, "%s [%s]", LinkHead->talkerAlias, LinkHead->locator);
-							displayContactTextInfos(bufferTA, sizeof(bufferTA), true);
-						}
-						else
-						{
-							displayContactTextInfos(LinkHead->talkerAlias, sizeof(LinkHead->talkerAlias), !(nonVolatileSettings.splitContact == SPLIT_CONTACT_SINGLE_LINE_ONLY));
-						}
+						displayContactTextInfos(LinkHead->talkerAlias, sizeof(LinkHead->talkerAlias), !(nonVolatileSettings.splitContact == SPLIT_CONTACT_SINGLE_LINE_ONLY));
 					}
 					else // No TA, then use the one extracted from Codeplug or DMRIdDB
 					{
@@ -1497,11 +1343,7 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning)
 
 void uiUtilityRedrawHeaderOnly(bool isVFODualWatchScanning)
 {
-#if defined(PLATFORM_RD5R)
-	ucClearRows(0, 1, false);
-#else
 	ucClearRows(0, 2, false);
-#endif
 	uiUtilityRenderHeader(isVFODualWatchScanning);
 	ucRenderRows(0, 2);
 }
@@ -1564,24 +1406,6 @@ void uiUtilityDrawRSSIBarGraph(void)
 
 	drawHeaderBar(&barWidth, 4);
 
-#if 0 // Commented for now, maybe an option later.
-	int xPos = 0;
-	int currentMode = trxGetMode();
-	for (uint8_t i = 1; ((i < 10) && (xPos <= barWidth)); i += 2)
-	{
-		if ((i <= 9) || (currentMode == RADIO_MODE_DIGITAL))
-		{
-			xPos = rssiMeterHeaderBar[i];
-		}
-		else
-		{
-			xPos = ((rssiMeterHeaderBar[i] - rssiMeterHeaderBar[9]) / 5) + rssiMeterHeaderBar[9];
-		}
-		xPos *= 2;
-
-		ucDrawFastVLine(xPos, (DISPLAY_Y_POS_BAR + 1), 2, false);
-	}
-#endif
 }
 
 void uiUtilityDrawFMMicLevelBarGraph(void)
@@ -2209,15 +2033,11 @@ void acceptPrivateCall(int id, int timeslot)
 
 	setOverrideTGorPC(uiDataGlobal.PrivateCall.lastID, true);
 
-#if !defined(PLATFORM_GD77S)
 	if (timeslot != trxGetDMRTimeSlot())
 	{
 		trxSetDMRTimeSlot(timeslot);
 		tsSetManualOverride(((menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE) ? CHANNEL_CHANNEL : (CHANNEL_VFO_A + nonVolatileSettings.currentVFONumber)), (timeslot + 1));
 	}
-#else
-	(void)timeslot;
-#endif
 
 
 	announceItem(PROMPT_SEQUENCE_CONTACT_TG_OR_PC,PROMPT_THRESHOLD_3);
@@ -2259,16 +2079,9 @@ bool handleMonitorMode(uiEvent_t *ev)
 
 	if (monitorModeData.isEnabled)
 	{
-#if defined(PLATFORM_GD77S)
-		// PLATFORM_GD77S
-		if ((BUTTONCHECK_DOWN(ev, BUTTON_SK1) == false) || (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == false) || BUTTONCHECK_DOWN(ev, BUTTON_ORANGE) || (ev->events & ROTARY_EVENT))
-#else
 		if ((BUTTONCHECK_DOWN(ev, BUTTON_SK2) == false) || (ev->keys.key != 0) || BUTTONCHECK_DOWN(ev, BUTTON_SK1)
-#if !defined(PLATFORM_RD5R)
 				|| BUTTONCHECK_DOWN(ev, BUTTON_ORANGE)
-#endif
 		)
-#endif
 		{
 			bool wasRadioModeWasChanged = (trxGetMode() != monitorModeData.savedRadioMode);
 			if (wasRadioModeWasChanged)
@@ -2296,17 +2109,8 @@ bool handleMonitorMode(uiEvent_t *ev)
 	}
 	else
 	{
-#if defined(PLATFORM_GD77S)
-		if (BUTTONCHECK_LONGDOWN(ev, BUTTON_SK1) && BUTTONCHECK_LONGDOWN(ev, BUTTON_SK2))
-		{
-			if (voicePromptsIsPlaying())
-			{
-				voicePromptsTerminate();
-			}
-#else
 		if (BUTTONCHECK_EXTRALONGDOWN(ev, BUTTON_SK2))
 		{
-#endif
 			monitorModeData.savedRadioMode = trxGetMode();
 			monitorModeData.savedSquelch = currentChannelData->sql;
 
@@ -2341,10 +2145,6 @@ bool handleMonitorMode(uiEvent_t *ev)
 static bool setQuickkeyFunctionID(char key, uint16_t functionId, bool silent)
 {
 	if (
-#if defined(PLATFORM_RD5R)
-			// '5' is reserved for torch on RD-5R
-			(key != '5') &&
-#endif
 			codeplugSetQuickkeyFunctionID(key, functionId))
 	{
 		if (silent == false)

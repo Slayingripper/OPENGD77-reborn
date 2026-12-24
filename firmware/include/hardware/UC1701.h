@@ -57,13 +57,8 @@ typedef enum
 
 extern uint8_t screenBuf[];
 
-#if defined(PLATFORM_RD5R)
-#define FONT_SIZE_3_HEIGHT                        8
-#define DISPLAY_SIZE_Y                           48
-#else
 #define FONT_SIZE_3_HEIGHT                       16
 #define DISPLAY_SIZE_Y                           64
-#endif
 
 #define DISPLAY_SIZE_X                          128
 #define DISPLAY_NUMBER_OF_ROWS  (DISPLAY_SIZE_Y / 8)

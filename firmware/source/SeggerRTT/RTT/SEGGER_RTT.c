@@ -617,17 +617,12 @@ void SEGGER_RTT_WriteWithOverwriteNoLock(unsigned BufferIndex, const void* pBuff
       //
       // Last round
       //
-#if 1 // memcpy() is good for large amounts of data, but the overhead is too big for small amounts. Use a simple byte loop instead.
       char* pDst;
       pDst = pRing->pBuffer + pRing->WrOff;
       pRing->WrOff += NumBytes;
       do {
         *pDst++ = *pData++;
       } while (--NumBytes);
-#else
-      memcpy(pRing->pBuffer + WrOff, pData, NumBytes);
-      pRing->WrOff += NumBytes;
-#endif
       break;  //Alternatively: NumBytes = 0;
     } else {
       //
@@ -700,7 +695,6 @@ unsigned SEGGER_RTT_WriteSkipNoLock(unsigned BufferIndex, const void* pBuffer, u
     //
     Avail = pRing->SizeOfBuffer - 1u - WrOff ;
     if (Avail >= NumBytes) {
-#if 1 // memcpy() is good for large amounts of data, but the overhead is too big for small amounts. Use a simple byte loop instead.
       char* pDst;
       pDst = pRing->pBuffer + WrOff;
       WrOff += NumBytes;
@@ -708,10 +702,6 @@ unsigned SEGGER_RTT_WriteSkipNoLock(unsigned BufferIndex, const void* pBuffer, u
         *pDst++ = *pData++;
       } while (--NumBytes);
       pRing->WrOff = WrOff + NumBytes;
-#else
-      memcpy(pRing->pBuffer + WrOff, pData, NumBytes);
-      pRing->WrOff = WrOff + NumBytes;
-#endif
       return 1;
     }
     //

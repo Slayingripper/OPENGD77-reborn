@@ -87,11 +87,7 @@ uiDataGlobal_t uiDataGlobal =
 		.VoicePrompts =
 		{
 				.inhibitInitial =
-#if defined(PLATFORM_GD77S)
-									true
-#else
 									false // Used to indicate whether the voice prompts should be reloaded with the channel name or VFO freq
-#endif
 		},
 
 		.MessageBox =

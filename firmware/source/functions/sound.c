@@ -19,6 +19,7 @@
 #include "hardware/HR-C6000.h"
 #include "functions/settings.h"
 #include "functions/sound.h"
+#include "functions/aprsRx.h"
 #include "functions/voicePrompts.h"
 #include "functions/rxPowerSaving.h"
 
@@ -137,6 +138,7 @@ void disableAudioAmp(uint8_t mode)
 
 void soundSetMelody(const int *melody)
 {
+	aprsRxCaptureStop();
 	rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
 
 	if ((melody == MELODY_ERROR_BEEP) || (melody == MELODY_ACK_BEEP))

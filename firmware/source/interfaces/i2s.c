@@ -17,6 +17,7 @@
  */
 
 #include "interfaces/i2s.h"
+#include "functions/aprsRx.h"
 
 #define I2S_DMA_TX 0
 #define I2S_DMA_RX 1
@@ -40,7 +41,7 @@ void I2STransferTransmit(uint8_t *buff,size_t bufferLen)
 	g_TX_SAI_in_use = true;
 }
 
-void I2STransferReceive(uint8_t *buff,size_t bufferLen)
+bool I2STransferReceive(uint8_t *buff,size_t bufferLen)
 {
 	sai_transfer_t xfer =
 	{
@@ -48,7 +49,7 @@ void I2STransferReceive(uint8_t *buff,size_t bufferLen)
 			.dataSize = bufferLen
 	};
 
-	SAI_TransferReceiveEDMA(I2S0, &g_SAI_RX_Handle, &xfer);
+	return (SAI_TransferReceiveEDMA(I2S0, &g_SAI_RX_Handle, &xfer) == kStatus_Success);
 }
 
 void I2SReset(void)
@@ -63,7 +64,27 @@ void I2SReset(void)
 void I2STerminateTransfers(void)
 {
     SAI_TransferTerminateSendEDMA(I2S0, &g_SAI_TX_Handle);
-    SAI_TransferTerminateSendEDMA(I2S0, &g_SAI_RX_Handle);
+    SAI_TransferTerminateReceiveEDMA(I2S0, &g_SAI_RX_Handle);
+}
+
+void I2STerminateReceive(void)
+{
+    SAI_TransferTerminateReceiveEDMA(I2S0, &g_SAI_RX_Handle);
+}
+
+void I2SPrepareReceive(void)
+{
+	// Re-assert the I2S0 RX DMA mux route and recover from any latched
+	// receive-channel error (including a halted eDMA controller).
+	DMAMUX_DisableChannel(DMAMUX0, I2S_DMA_RX);
+	DMAMUX_SetSource(DMAMUX0, I2S_DMA_RX, 0x0C); // I2S0_Rx_Signal
+	DMAMUX_EnableChannel(DMAMUX0, I2S_DMA_RX);
+
+	DMA0->ERR = (1U << I2S_DMA_RX);
+	if ((DMA0->CR & DMA_CR_HALT_MASK) != 0U)
+	{
+		DMA0->CR &= ~DMA_CR_HALT_MASK;
+	}
 }
 
 void init_I2S(void)
@@ -82,6 +103,10 @@ void init_I2S(void)
 
     NVIC_SetPriority(I2S0_Tx_IRQn, 3);
     NVIC_SetPriority(I2S0_Rx_IRQn, 3);
+	// EDMA_CreateHandle enables the eDMA channel interrupts at their reset
+	// priority.  Keep the RX block callback below the 100 us PIT tick.
+	NVIC_SetPriority(DMA0_IRQn, 3);
+	NVIC_SetPriority(DMA1_IRQn, 3);
 }
 
 void SAI_TX_Callback(I2S_Type *base, sai_edma_handle_t *handle, status_t status, void *userData)
@@ -92,6 +117,11 @@ void SAI_TX_Callback(I2S_Type *base, sai_edma_handle_t *handle, status_t status,
 
 void SAI_RX_Callback(I2S_Type *base, sai_edma_handle_t *handle, status_t status, void *userData)
 {
+	if (aprsRxI2SActive())
+	{
+		aprsRxI2SCallback();
+		return;
+	}
 	soundReceiveData();
 }
 
@@ -138,7 +168,7 @@ void setup_I2S(void)
     SAI_TransferTxCreateHandleEDMA(I2S0, &g_SAI_TX_Handle, SAI_TX_Callback, NULL, &g_EDMA_TX_Handle);
     SAI_TransferRxCreateHandleEDMA(I2S0, &g_SAI_RX_Handle, SAI_RX_Callback, NULL, &g_EDMA_RX_Handle);
 
-    sai_transfer_format_t SAI_TX_format;
+    sai_transfer_format_t SAI_TX_format = {0};
     SAI_TX_format.sampleRate_Hz = kSAI_SampleRate8KHz;
     SAI_TX_format.bitWidth = kSAI_WordWidth16bits;
     SAI_TX_format.stereo = kSAI_Stereo;
@@ -148,13 +178,16 @@ void setup_I2S(void)
     SAI_TX_format.protocol = kSAI_BusI2S;
     SAI_TransferTxSetFormatEDMA(I2S0, &g_SAI_TX_Handle, &SAI_TX_format, SAI_TX_format.masterClockHz, SAI_TX_format.masterClockHz);
 
-    sai_transfer_format_t SAI_RX_format;
+    sai_transfer_format_t SAI_RX_format = {0};
     SAI_RX_format.sampleRate_Hz = kSAI_SampleRate8KHz;
     SAI_RX_format.bitWidth = kSAI_WordWidth16bits;
     SAI_RX_format.stereo = kSAI_Stereo;
     SAI_RX_format.masterClockHz = 512 * SAI_RX_format.sampleRate_Hz;
     SAI_RX_format.watermark = NUM_I2S_BUFFERS;
-    SAI_RX_format.channel = 1;
+    // The K22F SAI has one receive data channel (RDR0); channel 1 made the
+    // driver read the reserved 0xA4 address, and after an abort it also failed
+    // to set RCR3[RCE].
+    SAI_RX_format.channel = 0;
     SAI_RX_format.protocol = kSAI_BusI2S;
-    SAI_TransferTxSetFormatEDMA(I2S0, &g_SAI_RX_Handle, &SAI_RX_format, SAI_RX_format.masterClockHz, SAI_RX_format.masterClockHz);
+    SAI_TransferRxSetFormatEDMA(I2S0, &g_SAI_RX_Handle, &SAI_RX_format, SAI_RX_format.masterClockHz, SAI_RX_format.masterClockHz);
 }

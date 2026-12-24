@@ -156,9 +156,6 @@ static void updateScreen(bool forceRedraw, bool isFirstRun)
 
 				sprintf(buf, "%d", i);
 				ucPrintAt(((((barX - 2) + xPos) - 2) - 1)/* FONT_2 H offset */, DISPLAY_Y_POS_RSSI_BAR + 15
-#if defined(PLATFORM_RD5R)
-						-1
-#endif
 						, buf, FONT_SIZE_2);
 			}
 		}
@@ -172,11 +169,6 @@ static void updateScreen(bool forceRedraw, bool isFirstRun)
 	snprintf(buffer, 17, "%d%s", dBm, "dBm");
 	ucPrintCentered(DISPLAY_Y_POS_RSSI_VALUE, buffer, FONT_SIZE_3);
 
-#if 0 // DEBUG
-	sprintf(buffer, "%d", trxRxSignal);
-	ucFillRect((DISPLAY_SIZE_X - (4 * 8)), DISPLAY_Y_POS_RSSI_VALUE, (4 * 8), 8, true);
-	ucPrintCore((DISPLAY_SIZE_X - ((strlen(buffer) + 1) * 8)), DISPLAY_Y_POS_RSSI_VALUE, buffer, FONT_SIZE_2, TEXT_ALIGN_RIGHT, false);
-#endif
 
 	if ((rssi > SMETER_S9) && (trxGetMode() == RADIO_MODE_ANALOG))
 	{
@@ -209,12 +201,8 @@ static void updateScreen(bool forceRedraw, bool isFirstRun)
 	}
 	else
 	{
-#if defined(PLATFORM_RD5R)
-		ucRenderRows((DISPLAY_Y_POS_RSSI_VALUE / 8), (DISPLAY_Y_POS_RSSI_VALUE / 8) + 3);
-#else
 		ucRenderRows((DISPLAY_Y_POS_RSSI_VALUE / 8), (DISPLAY_Y_POS_RSSI_VALUE / 8) + 2);
 		ucRenderRows((DISPLAY_Y_POS_RSSI_BAR / 8), (DISPLAY_Y_POS_RSSI_BAR / 8) + 1);
-#endif
 	}
 }
 

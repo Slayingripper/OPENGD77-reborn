@@ -168,10 +168,6 @@ void menuSystemMenuDecrement(int32_t *O, int32_t M);
 void menuDisplaySettingOption(const char *entryText, const char *valueText);
 
 
-#if defined(PLATFORM_GD77S)
-bool uiChannelModeTransmitDTMFContactForGD77S(void);
-void uiChannelModeHeartBeatActivityForGD77S(uiEvent_t *ev);
-#endif
 
 
 //
@@ -220,6 +216,24 @@ enum MENU_SCREENS
 	MENU_LANGUAGE,
 	UI_PRIVATE_CALL,
 	UI_MESSAGE_BOX,
+	MENU_SMS_MENU,
+	MENU_SMS_COMPOSE,
+	MENU_SMS_INBOX,
+	MENU_SMS_SENT,
+	MENU_SMS_MESSAGE,
+	MENU_SMS_QUICKTEXT,
+	MENU_SMS_QUICKTEXT_EDIT,
+	MENU_SMS_OPTIONS,
+	MENU_APRS_MENU,
+	MENU_APRS_BEACON,
+	MENU_APRS_COMPOSE,
+	MENU_APRS_INBOX,
+	MENU_APRS_SENT,
+	MENU_APRS_MESSAGE,
+	MENU_APRS_MONITOR,
+	MENU_APRS_SETTINGS,
+	MENU_APRS_TEXTEDIT,
+	MENU_APRS_COORDEDIT,
 	NUM_MENU_ENTRIES
 };
 
@@ -264,6 +278,8 @@ typedef struct
 extern menuDataGlobal_t 		menuDataGlobal;
 extern const menuItemsList_t 	menuDataMainMenu;
 extern const menuItemsList_t 	menuDataContact;
+extern const menuItemsList_t 	menuDataSms;
+extern const menuItemsList_t 	menuDataAprs;
 
 menuStatus_t uiVFOMode(uiEvent_t *event, bool isFirstRun);
 menuStatus_t uiVFOModeQuickMenu(uiEvent_t *event, bool isFirstRun);
@@ -295,6 +311,22 @@ menuStatus_t menuLanguage(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuPrivateCall(uiEvent_t *event, bool isFirstRun);
 
 menuStatus_t uiMessageBox(uiEvent_t *event, bool isFirstRun);
+
+menuStatus_t menuSMSOptions(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuSMSCompose(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuSMSFolder(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuSMSMessage(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuSMSQuickText(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuSMSQuickTextEdit(uiEvent_t *event, bool isFirstRun);
+
+menuStatus_t menuAPRSTextEdit(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuAPRSCoordEdit(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuAPRSSettings(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuAPRSBeacon(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuAPRSCompose(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuAPRSFolder(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuAPRSMessage(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuAPRSMonitor(uiEvent_t *event, bool isFirstRun);
 
 
 #endif
